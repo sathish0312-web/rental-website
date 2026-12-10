@@ -1,0 +1,56 @@
+import createMiddleware from "next-intl/middleware";
+import { getToken } from "next-auth/jwt";
+import { NextResponse, type NextRequest } from "next/server";
+import { routing } from "@/i18n/routing";
+
+const handleI18nRouting = createMiddleware(routing);
+
+export default async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const localeMatch = pathname.match(/^\/(en|ta)(?=\/|$)/);
+  const locale = localeMatch?.[1] ?? "en";
+  const pathWithoutLocale = localeMatch
+    ? pathname.slice(localeMatch[0].length) || "/"
+    : pathname;
+
+  if (pathWithoutLocale.startsWith("/admin")) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (token?.role !== "ADMIN") {
+      const loginUrl = new URL(`/${locale}/customer/login`, request.url);
+      loginUrl.searchParams.set(
+        "callbackUrl",
+        `${pathname}${request.nextUrl.search}`,
+      );
+      return NextResponse.redirect(loginUrl);
+    }
+  }
+
+  if (
+    pathWithoutLocale.startsWith("/vendor") &&
+    pathWithoutLocale !== "/vendor/login" &&
+    pathWithoutLocale !== "/vendor/register"
+  ) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (token?.role !== "VENDOR") {
+      const loginUrl = new URL(`/${locale}/vendor/login`, request.url);
+      loginUrl.searchParams.set(
+        "callbackUrl",
+        `${pathname}${request.nextUrl.search}`,
+      );
+      return NextResponse.redirect(loginUrl);
+    }
+  }
+
+  return handleI18nRouting(request);
+}
+
+export const config = {
+  matcher: ["/((?!api|_next|.*\\..*).*)"],
+};

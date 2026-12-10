@@ -1,0 +1,462 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  VENDOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum District {
+  CHENNAI
+  MADURAI
+  COIMBATORE
+  TIRUCHIRAPPALLI
+  SALEM
+  TIRUNELVELI
+  ERODE
+  VELLORE
+}
+
+enum CustomerIdentityType {
+  AADHAAR
+  DRIVING_LICENSE
+}
+
+enum KycStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CertificateType {
+  RENTAL_CERTIFICATE
+  TRADE_LICENSE
+  AADHAAR
+  PAN
+}
+
+enum DocumentReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductAvailability {
+  AVAILABLE
+  RENTED_OUT
+  MAINTENANCE
+}
+
+enum ProductCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  PAID
+  PICKED_UP
+  RETURNED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum TransactionType {
+  BOOKING_PAYMENT
+  SUBSCRIPTION
+  DEPOSIT_REFUND
+  BOOKING_REFUND
+  PAYOUT
+}
+
+enum TransactionStatus {
+  CREATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  ELIGIBLE
+  PENDING
+  PAID
+  ON_HOLD
+}
+
+enum SupportStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum FraudAlertStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
+model User {
+  id               String                @id @default(cuid())
+  name             String
+  email            String?               @unique
+  mobile           String?               @unique
+  passwordHash     String?
+  district         District?
+  identityType     CustomerIdentityType?
+  identityLast4    String?
+  role             UserRole              @default(CUSTOMER)
+  status           UserStatus            @default(ACTIVE)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  vendor           Vendor?
+  transactions     Transaction[]
+  customerBookings Booking[]             @relation("CustomerBookings")
+  chatMessages     ChatMessage[]         @relation("ChatSender")
+  customerChats    ChatMessage[]         @relation("ChatCustomer")
+  supportTickets   SupportTicket[]
+  auditLogs        AuditLog[]
+
+  @@index([role, status])
+}
+
+model Vendor {
+  id                     String              @id @default(cuid())
+  userId                 String              @unique
+  shopName               String
+  ownerName              String
+  district               District
+  area                   String
+  streetAddress          String
+  payoutUpi              String?
+  payoutBankName         String?
+  payoutAccountEncrypted String?
+  payoutAccountLast4     String?
+  payoutIfsc             String?
+  aadhaarPanLast4        String
+  rightsAgreementAt      DateTime?
+  kycStatus              KycStatus           @default(PENDING)
+  kycReviewReason        String?
+  kycReviewedAt          DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  certificates           VendorCertificate[]
+  subscriptions          Subscription[]
+  products               Product[]
+  bookings               Booking[]           @relation("VendorBookings")
+  payouts                Payout[]
+  supportTickets         SupportTicket[]
+  listingDrafts          ListingDraft[]
+
+  @@index([district, kycStatus])
+  @@index([kycStatus, createdAt])
+}
+
+model VendorCertificate {
+  id           String               @id @default(cuid())
+  vendorId     String
+  type         CertificateType
+  storageKey   String
+  originalName String
+  mimeType     String
+  reviewStatus DocumentReviewStatus @default(PENDING)
+  reviewNote   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime             @default(now())
+  vendor       Vendor               @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, type])
+  @@index([vendorId, type])
+  @@index([reviewStatus, createdAt])
+}
+
+model Subscription {
+  id          String             @id @default(cuid())
+  vendorId    String
+  status      SubscriptionStatus @default(PENDING)
+  amount      Decimal            @db.Decimal(10, 2)
+  startsAt    DateTime?
+  renewsAt    DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  vendor      Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  transaction Transaction?
+
+  @@index([vendorId, status, renewsAt])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  nameTa      String
+  description String
+  icon        String
+  isVisible   Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@index([isVisible, sortOrder])
+}
+
+model Product {
+  id                String              @id @default(cuid())
+  vendorId          String
+  categoryId        String
+  district          District
+  title             String
+  brand             String
+  model             String
+  modelYear         Int?
+  description       String
+  condition         ProductCondition    @default(GOOD)
+  specs             Json
+  accessories       String[]
+  dailyRent         Decimal             @db.Decimal(10, 2)
+  securityDeposit   Decimal             @db.Decimal(10, 2)
+  minRentalDays     Int                 @default(1)
+  stock             Int                 @default(1)
+  area              String
+  deliveryAvailable Boolean             @default(false)
+  deliveryFee       Decimal             @default(0) @db.Decimal(10, 2)
+  imageUrls         String[]
+  status            ProductStatus       @default(DRAFT)
+  availability      ProductAvailability @default(AVAILABLE)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  vendor            Vendor              @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  category          Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  bookings          Booking[]
+  chatMessages      ChatMessage[]
+
+  @@index([district, categoryId, status, availability])
+  @@index([vendorId, status])
+  @@index([dailyRent])
+}
+
+model ListingDraft {
+  id          String   @id @default(cuid())
+  vendorId    String
+  currentStep Int      @default(1)
+  data        Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, updatedAt])
+}
+
+model Booking {
+  id                  String        @id @default(cuid())
+  customerId          String
+  vendorId            String
+  productId           String
+  startDate           DateTime
+  endDate             DateTime
+  rentalDays          Int
+  rentAmount          Decimal       @db.Decimal(10, 2)
+  depositAmount       Decimal       @db.Decimal(10, 2)
+  deliveryFee         Decimal       @default(0) @db.Decimal(10, 2)
+  commissionAmount    Decimal       @db.Decimal(10, 2)
+  vendorPayoutAmount  Decimal       @db.Decimal(10, 2)
+  status              BookingStatus @default(PENDING_PAYMENT)
+  paymentExpiresAt    DateTime?
+  pickupOtpHash       String?
+  pickupOtpCiphertext String?
+  returnOtpHash       String?
+  returnOtpCiphertext String?
+  pickupOtpAttempts   Int           @default(0)
+  returnOtpAttempts   Int           @default(0)
+  detailsUnlockedAt   DateTime?
+  depositRefundedAt   DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  customer            User          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  vendor              Vendor        @relation("VendorBookings", fields: [vendorId], references: [id], onDelete: Restrict)
+  product             Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  transactions        Transaction[]
+  payout              Payout?
+  chatMessages        ChatMessage[]
+
+  @@index([customerId, status, startDate])
+  @@index([vendorId, status, startDate])
+  @@index([productId, startDate, endDate])
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  userId            String?
+  bookingId         String?
+  subscriptionId    String?           @unique
+  type              TransactionType
+  status            TransactionStatus @default(CREATED)
+  amount            Decimal           @db.Decimal(10, 2)
+  currency          String            @default("INR")
+  provider          String            @default("razorpay")
+  providerOrderId   String?           @unique
+  providerPaymentId String?           @unique
+  verifiedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  user              User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  booking           Booking?          @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  subscription      Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([type, status, createdAt])
+  @@index([bookingId])
+}
+
+model Payout {
+  id             String       @id @default(cuid())
+  vendorId       String
+  bookingId      String?      @unique
+  grossRent      Decimal      @db.Decimal(10, 2)
+  commission     Decimal      @db.Decimal(10, 2)
+  deliveryAmount Decimal      @default(0) @db.Decimal(10, 2)
+  netAmount      Decimal      @db.Decimal(10, 2)
+  status         PayoutStatus @default(PENDING)
+  reference      String?
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+  vendor         Vendor       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  booking        Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model ChatMessage {
+  id            String      @id @default(cuid())
+  productId     String
+  customerId    String
+  bookingId     String?
+  senderId      String
+  body          String
+  delivered     Boolean     @default(false)
+  blockedReason String?
+  createdAt     DateTime    @default(now())
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customer      User        @relation("ChatCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  booking       Booking?    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sender        User        @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  fraudAlert    FraudAlert?
+
+  @@index([productId, customerId, createdAt])
+  @@index([bookingId, createdAt])
+}
+
+model FraudAlert {
+  id        String           @id @default(cuid())
+  chatId    String           @unique
+  reason    String
+  status    FraudAlertStatus @default(OPEN)
+  createdAt DateTime         @default(now())
+  chat      ChatMessage      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model SupportTicket {
+  id         String         @id @default(cuid())
+  userId     String
+  vendorId   String?
+  subject    String
+  message    String
+  status     SupportStatus  @default(OPEN)
+  priority   TicketPriority @default(NORMAL)
+  adminReply String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor     Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([status, priority, createdAt])
+  @@index([userId, createdAt])
+  @@index([vendorId, createdAt])
+}
+
+model Settings {
+  id                     String   @id @default("platform")
+  commissionPercent      Decimal  @default(10) @db.Decimal(5, 2)
+  monthlySubscriptionFee Decimal  @default(100) @db.Decimal(10, 2)
+  homepageBanners        Json     @default("[]")
+  updatedAt              DateTime @updatedAt
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  mobile     String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([mobile, createdAt])
+  @@index([expiresAt])
+}
+
+model AuthAttempt {
+  id        String   @id @default(cuid())
+  keyHash   String
+  succeeded Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([keyHash, succeeded, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  admin      User     @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetId, createdAt])
+  @@index([adminId, createdAt])
+}

@@ -4,6 +4,7 @@ import {
   getMimeTypeFromStorageKey,
   getStorageProvider,
 } from "@/lib/storage/local";
+import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,7 @@ export async function GET(
       availability: "AVAILABLE",
       category: { isVisible: true },
       vendor: {
-        kycStatus: "APPROVED",
+        ...getVendorKycListingFilter(),
         subscriptions: {
           some: { status: "ACTIVE", renewsAt: { gt: new Date() } },
         },

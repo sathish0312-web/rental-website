@@ -7,6 +7,7 @@ import { listingDraftRecord, photosFromDraft } from "@/lib/listing-draft";
 import { prisma } from "@/lib/prisma";
 import { getStorageProvider } from "@/lib/storage/local";
 import { readValidatedUpload } from "@/lib/storage/upload";
+import { isPrismaSchemaMismatch } from "@/lib/prisma-schema-errors";
 
 export const runtime = "nodejs";
 
@@ -110,6 +111,13 @@ export async function POST(
       return NextResponse.json(
         { errorCode: "PHOTO_LIMIT" },
         { status: 409 },
+      );
+    }
+    if (isPrismaSchemaMismatch(error)) {
+      console.error("Listing photo database schema is out of date.", error);
+      return NextResponse.json(
+        { errorCode: "DATABASE_SCHEMA_OUT_OF_SYNC" },
+        { status: 503 },
       );
     }
     if (

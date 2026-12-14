@@ -12,7 +12,7 @@ const bannerSchema = z.object({
 
 const settingsSchema = z.object({
   commissionPercent: z.number().min(0).max(100).multipleOf(0.01),
-  monthlySubscriptionFee: z.number().min(1).max(1_000_000).multipleOf(0.01),
+  monthlySubscriptionFee: z.number().min(1).max(499.99).multipleOf(0.01),
   homepageBanners: z.array(bannerSchema).max(5),
 });
 

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { getDatabaseUrlForPrisma } from "../src/lib/database-url";
+import { DEFAULT_SUBSCRIPTION_PLANS } from "../src/lib/subscription-plans";
 import { defaultCategories } from "./default-categories";
 
 const databaseUrl = getDatabaseUrlForPrisma();
@@ -31,8 +32,25 @@ async function main() {
     },
   });
 
+  const plans = [];
+  for (const plan of DEFAULT_SUBSCRIPTION_PLANS) {
+    plans.push(await prisma.subscriptionPlan.upsert({
+      where: { slug: plan.slug },
+      update: {},
+      create: plan,
+    }));
+  }
+  const basicPlan = plans.find(({ slug }) => slug === "basic-verified");
+  if (!basicPlan) {
+    throw new Error("The Basic Verified subscription plan is missing.");
+  }
+  await prisma.vendorSubscription.updateMany({
+    where: { planId: null },
+    data: { planId: basicPlan.id, billingCycle: "MONTHLY" },
+  });
+
   console.log(
-    `Ensured ${defaultCategories.length} default categories and platform settings.`,
+    `Ensured ${defaultCategories.length} default categories, platform settings, and subscription plans.`,
   );
 }
 

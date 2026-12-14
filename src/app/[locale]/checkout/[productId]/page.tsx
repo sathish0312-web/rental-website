@@ -9,6 +9,7 @@ import { calculateBookingQuote } from "@/lib/booking-quote";
 import { formatRupees } from "@/lib/currency";
 import { parseRentalDateRange } from "@/lib/rental-dates";
 import { prisma } from "@/lib/prisma";
+import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function CheckoutPage({
       availability: "AVAILABLE",
       category: { isVisible: true },
       vendor: {
-        kycStatus: "APPROVED",
+        ...getVendorKycListingFilter(),
         subscriptions: {
           some: { status: "ACTIVE", renewsAt: { gt: new Date() } },
         },
@@ -79,7 +80,17 @@ export default async function CheckoutPage({
       deliveryFee: true,
       area: true,
       district: true,
-      vendor: { select: { shopName: true } },
+      vendor: {
+        select: {
+          shopName: true,
+          subscriptions: {
+            where: { status: "ACTIVE", renewsAt: { gt: new Date() } },
+            orderBy: { renewsAt: "desc" },
+            take: 1,
+            select: { plan: { select: { commissionPct: true } } },
+          },
+        },
+      },
     },
   });
   if (!product) notFound();
@@ -123,6 +134,12 @@ export default async function CheckoutPage({
   if (!settings) {
     throw new Error("Platform settings are missing. Run the database seed.");
   }
+  const basicPlan = product.vendor.subscriptions[0]?.plan
+    ? null
+    : await prisma.subscriptionPlan.findUnique({
+        where: { slug: "basic-verified" },
+        select: { commissionPct: true },
+      });
   const quote = calculateBookingQuote({
     dailyRent: product.dailyRent,
     securityDeposit: product.securityDeposit,
@@ -130,7 +147,10 @@ export default async function CheckoutPage({
     deliveryFee: product.deliveryFee,
     deliverySelected: delivery,
     rentalDays: dates.rentalDays,
-    commissionPercent: settings.commissionPercent,
+    commissionPercent:
+      product.vendor.subscriptions[0]?.plan?.commissionPct ??
+      basicPlan?.commissionPct ??
+      settings.commissionPercent,
   });
   const pendingTransaction = pendingBooking?.transactions[0];
   if (
@@ -156,23 +176,46 @@ export default async function CheckoutPage({
     process.env.ENABLE_DEV_PAYMENT_SIMULATOR === "true";
 
   return (
-    <main className="min-h-[65vh] bg-[#f2f4f7] py-6 sm:py-10">
+    <main className="customer-page-enter min-h-[65vh] bg-[#edf2f1] py-6 sm:py-10">
       <div className="page-shell">
         <Link
           href={`/product/${product.id}`}
-          className="text-sm font-semibold text-[#475467] hover:text-[#111827]"
+          className="customer-back-link text-sm font-semibold"
         >
           ← {t("backToListing")}
         </Link>
-        <div className="mx-auto mt-5 grid max-w-5xl gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="rounded-2xl border border-[#e4e7ec] bg-white p-5 shadow-sm sm:p-7">
+        <ol
+          aria-label={t("progressTitle")}
+          className="customer-flow-steps mx-auto mt-5 max-w-5xl"
+        >
+          {[t("stepDates"), t("stepPayment"), t("stepConfirmed")].map(
+            (step, index) => {
+              const state = index === 0 ? "complete" : index === 1 ? "active" : "pending";
+              return (
+                <li
+                  className="customer-flow-step"
+                  data-state={state}
+                  aria-current={state === "active" ? "step" : undefined}
+                  key={step}
+                >
+                  <span className="customer-flow-step__number">
+                    {state === "complete" ? "✓" : index + 1}
+                  </span>
+                  {step}
+                </li>
+              );
+            },
+          )}
+        </ol>
+        <div className="customer-stagger mx-auto mt-4 grid max-w-5xl gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="customer-detail-card rounded-[24px] border border-[#dce6e1] bg-white p-5 shadow-sm sm:p-7">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#667085]">
               {t("eyebrow")}
             </p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#111827] sm:text-3xl">
               {t("title")}
             </h1>
-            <div className="mt-5 rounded-xl bg-[#f8fafc] p-4">
+            <div className="rounded-xl bg-[#f2f7f2] p-4">
               <h2 className="font-bold text-[#111827]">{product.title}</h2>
               <p className="mt-1 text-sm text-[#475467]">
                 {product.vendor.shopName} · {product.area},{" "}
@@ -220,7 +263,7 @@ export default async function CheckoutPage({
               />
             </dl>
 
-            <div className="mt-5 rounded-xl border border-[#e4e7ec] p-4">
+            <div className="mt-5 rounded-xl border border-[#dce6e1] bg-[#fbfcfa] p-4">
               <h2 className="font-bold text-[#111827]">{t("vendorSettlement")}</h2>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
                 {t("settlementFormula", {
@@ -240,7 +283,7 @@ export default async function CheckoutPage({
           </section>
 
           <aside className="space-y-4">
-            <section className="rounded-2xl border border-[#e4e7ec] bg-white p-5 shadow-sm sm:p-6">
+            <section className="customer-detail-card rounded-[24px] border border-[#dce6e1] bg-white p-5 shadow-sm sm:p-6">
               <h2 className="text-lg font-bold text-[#111827]">
                 {t("paymentMethod")}
               </h2>
@@ -259,7 +302,7 @@ export default async function CheckoutPage({
                 />
               </div>
             </section>
-            <p className="rounded-xl border border-[#e4e7ec] bg-white p-4 text-xs leading-5 text-[#667085]">
+            <p className="rounded-xl border border-[#dce6e1] bg-white p-4 text-xs leading-5 text-[#66756b]">
               {t("verificationNotice")}
             </p>
           </aside>

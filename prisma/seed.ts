@@ -2,6 +2,7 @@ import { PrismaClient, type District } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { encryptBookingOtp } from "../src/lib/booking-otp";
 import { getDatabaseUrlForPrisma } from "../src/lib/database-url";
+import { DEFAULT_SUBSCRIPTION_PLANS } from "../src/lib/subscription-plans";
 import { defaultCategories as categories } from "./default-categories";
 
 const databaseUrl = getDatabaseUrlForPrisma();
@@ -107,13 +108,23 @@ async function main() {
     where: { email: "admin@nammarent.test" },
     update: { passwordHash, role: "ADMIN", status: "ACTIVE" },
     create: {
-      name: "NammaRent Administrator",
+      name: "Rent Bee Administrator",
       email: "admin@nammarent.test",
       mobile: "9876500000",
       passwordHash,
       role: "ADMIN",
     },
   });
+
+  const subscriptionPlans = await Promise.all(
+    DEFAULT_SUBSCRIPTION_PLANS.map((plan) =>
+      prisma.subscriptionPlan.upsert({
+        where: { slug: plan.slug },
+        update: {},
+        create: plan,
+      }),
+    ),
+  );
 
   const vendorSeeds = [
     { email: "chennai@shops.nammarent.test", mobile: "9876500001", shopName: "Marina Mobility", ownerName: "Arun Kumar", district: "CHENNAI" as const, area: "Adyar", approved: true },
@@ -183,18 +194,25 @@ async function main() {
       });
     }
 
-    const existingSubscription = await prisma.subscription.findFirst({
+    const existingSubscription = await prisma.vendorSubscription.findFirst({
       where: { vendorId: vendor.id },
     });
     if (seed.approved && !existingSubscription) {
-      await prisma.subscription.create({
+      await prisma.vendorSubscription.create({
         data: {
           vendorId: vendor.id,
+          planId: subscriptionPlans[0].id,
           status: "ACTIVE",
           amount: 100,
+          billingCycle: "MONTHLY",
           startsAt: new Date(),
           renewsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         },
+      });
+    } else if (existingSubscription && !existingSubscription.planId) {
+      await prisma.vendorSubscription.update({
+        where: { id: existingSubscription.id },
+        data: { planId: subscriptionPlans[0].id },
       });
     }
   }

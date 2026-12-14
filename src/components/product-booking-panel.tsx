@@ -41,9 +41,9 @@ export function ProductBookingPanel({
       : null;
 
   return (
-    <section className="rounded-2xl border border-[#e4e7ec] bg-white p-5 shadow-sm sm:p-6">
+    <section className="customer-booking-card rounded-[24px] border border-[#dce6e1] bg-white p-5 shadow-lg sm:p-6">
       <p className="text-sm font-semibold text-[#475467]">{t("dailyRate")}</p>
-      <p className="mt-1 text-3xl font-extrabold text-[#111827]">
+      <p className="mt-1 text-3xl font-extrabold tracking-tight text-[#102b38]">
         {formatRupees(dailyRent)}
         <span className="ml-1 text-sm font-medium text-[#667085]">
           {t("perDay")}
@@ -72,7 +72,7 @@ export function ProductBookingPanel({
                 setEndDate("");
               }
             }}
-            className="focus-ring mt-1.5 w-full rounded-lg border border-[#d0d5dd] px-3 py-2.5 font-normal"
+            className="customer-input focus-ring mt-1.5 w-full"
           />
         </label>
         <label className="text-sm font-semibold text-[#344054]">
@@ -82,7 +82,7 @@ export function ProductBookingPanel({
             min={startDate || today}
             value={endDate}
             onChange={(event) => setEndDate(event.currentTarget.value)}
-            className="focus-ring mt-1.5 w-full rounded-lg border border-[#d0d5dd] px-3 py-2.5 font-normal"
+            className="customer-input focus-ring mt-1.5 w-full"
           />
         </label>
       </div>
@@ -107,7 +107,11 @@ export function ProductBookingPanel({
       )}
 
       {rentalDays !== null && (
-        <div className="mt-4 flex items-center justify-between border-t border-[#eaecf0] pt-4 text-sm">
+        <div
+          key={rentalDays}
+          className="customer-status mt-4 flex items-center justify-between border-t border-[#e3ebe5] pt-4 text-sm"
+          aria-live="polite"
+        >
           <span className="text-[#475467]">{t("duration")}</span>
           <span className="font-bold text-[#111827]">
             {t("dayCount", { count: rentalDays })}
@@ -123,10 +127,30 @@ export function ProductBookingPanel({
         <p className="mt-2 text-sm text-rose-700">{t("invalidRange")}</p>
       )}
 
+      {datesValid && rentalDays !== null && (
+        <div
+          key={`${startDate}-${endDate}`}
+          className="customer-estimate mt-4 rounded-2xl border border-[#d7e8d9] bg-[#f1f7ef] p-4"
+          aria-live="polite"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-[#42604d]">
+              {t("estimatedRent", { count: rentalDays })}
+            </span>
+            <strong className="text-lg font-extrabold text-[#173c2e]">
+              {formatRupees(dailyRent * rentalDays)}
+            </strong>
+          </div>
+          <p className="mt-1 text-xs leading-5 text-[#6b8172]">
+            {t("estimateNote")}
+          </p>
+        </div>
+      )}
+
       {checkoutHref ? (
         <Link
           href={checkoutHref}
-          className="focus-ring mt-5 block w-full rounded-xl bg-[#ffc928] px-5 py-3.5 text-center font-bold text-[#111827] transition hover:bg-[#f5b400]"
+          className="customer-primary-button focus-ring mt-5 block w-full rounded-xl px-5 py-3.5 text-center font-bold"
         >
           {t("proceed")}
         </Link>
@@ -134,7 +158,7 @@ export function ProductBookingPanel({
         <button
           type="button"
           disabled
-          className="mt-5 w-full cursor-not-allowed rounded-xl bg-[#eaecf0] px-5 py-3.5 font-bold text-[#667085]"
+          className="mt-5 w-full cursor-not-allowed rounded-xl bg-[#e8eeea] px-5 py-3.5 font-bold text-[#74847a]"
         >
           {t("selectDates")}
         </button>

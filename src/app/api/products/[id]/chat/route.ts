@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { getChatBlockReason } from "@/lib/chat-filter";
 import { prisma } from "@/lib/prisma";
+import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,7 @@ async function getEligibleProduct(productId: string) {
       availability: "AVAILABLE",
       category: { isVisible: true },
       vendor: {
-        kycStatus: "APPROVED",
+        ...getVendorKycListingFilter(),
         subscriptions: {
           some: { status: "ACTIVE", renewsAt: { gt: new Date() } },
         },

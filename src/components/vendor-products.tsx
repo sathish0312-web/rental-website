@@ -129,7 +129,7 @@ function VendorProductRow({ product }: { product: ProductRow }) {
               {product.categoryName}
             </p>
             <span className="rounded-full bg-[#f0f3ee] px-3 py-1 text-xs font-bold text-[#52645a]">
-              {t(status.toLowerCase())}
+              {t(status)}
             </span>
           </div>
           <h2 className="mt-1 text-lg font-bold">{product.title}</h2>

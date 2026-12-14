@@ -1,8 +1,16 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSubscriptionPrice } from "@/lib/subscription-plans";
 import { getRazorpayPaymentProvider } from "@/lib/payments/razorpay";
+
+const orderSchema = z.object({
+  planId: z.string().trim().min(1).max(64),
+  billingCycle: z.enum(["MONTHLY", "ANNUAL"]),
+  autoDeductFromPayout: z.boolean().default(false),
+});
 
 function isDevSimulatorEnabled() {
   return (
@@ -11,7 +19,7 @@ function isDevSimulatorEnabled() {
   );
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ errorCode: "UNAUTHENTICATED" }, { status: 401 });
@@ -20,33 +28,49 @@ export async function POST() {
     return NextResponse.json({ errorCode: "VENDOR_REQUIRED" }, { status: 403 });
   }
 
+  const body = await request.json().catch(() => null);
+  const parsed = orderSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ errorCode: "INVALID_SUBSCRIPTION" }, { status: 400 });
+  }
+
   const vendor = await prisma.vendor.findUnique({
     where: { userId: session.user.id },
-    include: {
-      subscriptions: {
-        where: { status: "ACTIVE", renewsAt: { gt: new Date() } },
-        take: 1,
-      },
-    },
+    select: { id: true, shopName: true },
   });
   if (!vendor) {
     return NextResponse.json({ errorCode: "VENDOR_NOT_FOUND" }, { status: 404 });
   }
-  if (vendor.subscriptions.length > 0) {
-    return NextResponse.json(
-      { errorCode: "SUBSCRIPTION_ACTIVE" },
-      { status: 409 },
-    );
-  }
 
-  const settings = await prisma.settings.findUnique({ where: { id: "platform" } });
-  if (!settings) {
-    return NextResponse.json({ errorCode: "SETTINGS_UNAVAILABLE" }, { status: 503 });
+  const plan = await prisma.subscriptionPlan.findFirst({
+    where: { id: parsed.data.planId, isActive: true },
+  });
+  if (!plan) {
+    return NextResponse.json({ errorCode: "PLAN_NOT_FOUND" }, { status: 404 });
   }
-  const amount = settings.monthlySubscriptionFee.toNumber();
+  if (plan.monthlyPrice.toNumber() >= 500) {
+    return NextResponse.json({ errorCode: "PLAN_PRICE_LIMIT" }, { status: 409 });
+  }
+  const amount = getSubscriptionPrice(plan, parsed.data.billingCycle);
   const amountInPaise = Math.round(amount * 100);
   if (!Number.isSafeInteger(amountInPaise) || amountInPaise < 100) {
     return NextResponse.json({ errorCode: "INVALID_SUBSCRIPTION_FEE" }, { status: 503 });
+  }
+
+  const currentSubscription = await prisma.vendorSubscription.findFirst({
+    where: {
+      vendorId: vendor.id,
+      status: "ACTIVE",
+      renewsAt: { gt: new Date() },
+    },
+    orderBy: { renewsAt: "desc" },
+    select: { planId: true, billingCycle: true },
+  });
+  if (
+    currentSubscription?.planId === plan.id &&
+    currentSubscription.billingCycle === parsed.data.billingCycle
+  ) {
+    return NextResponse.json({ errorCode: "SUBSCRIPTION_ACTIVE" }, { status: 409 });
   }
 
   const simulator = isDevSimulatorEnabled();
@@ -60,9 +84,12 @@ export async function POST() {
   }
 
   const { subscription, transaction } = await prisma.$transaction(async (tx) => {
-    const newSubscription = await tx.subscription.create({
+    const newSubscription = await tx.vendorSubscription.create({
       data: {
         vendorId: vendor.id,
+        planId: plan.id,
+        billingCycle: parsed.data.billingCycle,
+        autoDeductFromPayout: parsed.data.autoDeductFromPayout,
         status: "PENDING",
         amount,
       },
@@ -102,7 +129,12 @@ export async function POST() {
     const order = await razorpayProvider.createOrder({
       amount: amountInPaise,
       receipt: `sub_${subscription.id.slice(-24)}`,
-      notes: { subscriptionId: subscription.id, vendorId: vendor.id },
+      notes: {
+        subscriptionId: subscription.id,
+        vendorId: vendor.id,
+        planSlug: plan.slug,
+        billingCycle: parsed.data.billingCycle,
+      },
     });
     await prisma.transaction.update({
       where: { id: transaction.id },
@@ -123,7 +155,7 @@ export async function POST() {
         where: { id: transaction.id },
         data: { status: "FAILED" },
       }),
-      prisma.subscription.update({
+      prisma.vendorSubscription.update({
         where: { id: subscription.id },
         data: { status: "CANCELLED" },
       }),

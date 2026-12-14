@@ -69,4 +69,25 @@ export const defaultCategories = [
     icon: "🏸",
     description: "Sports gear and event equipment.",
   },
+  {
+    slug: "commercial-vehicles",
+    name: "Commercial vehicles",
+    nameTa: "வணிக வாகனங்கள்",
+    icon: "🚚",
+    description: "Vans and commercial vehicles for local rental.",
+  },
+  {
+    slug: "books-sports-hobbies",
+    name: "Books, sports & hobbies",
+    nameTa: "புத்தகங்கள், விளையாட்டு மற்றும் பொழுதுபோக்கு",
+    icon: "🎸",
+    description: "Books, sports gear and hobby equipment.",
+  },
+  {
+    slug: "services-events",
+    name: "Services & events",
+    nameTa: "சேவைகள் மற்றும் நிகழ்வுகள்",
+    icon: "🎤",
+    description: "Event and celebration equipment available to rent.",
+  },
 ] as const;

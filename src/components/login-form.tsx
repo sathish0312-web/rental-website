@@ -7,17 +7,30 @@ import { useRouter } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 
 type Props = {
-  accountType: "customer" | "vendor";
+  accountType: "admin" | "marketplace";
+  initialAccountType?: "customer" | "vendor";
+  lockedAccountType?: "customer" | "vendor";
 };
 
-export function LoginForm({ accountType }: Props) {
+export function LoginForm({
+  accountType,
+  initialAccountType = "customer",
+  lockedAccountType,
+}: Props) {
   const t = useTranslations("Login");
   const router = useRouter();
+  const [marketplaceAccountType, setMarketplaceAccountType] =
+    useState(initialAccountType);
   const [mode, setMode] = useState<"password" | "otp">("password");
   const [codeSent, setCodeSent] = useState(false);
   const [debugCode, setDebugCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const loginAccountType =
+    accountType === "marketplace"
+      ? lockedAccountType ?? marketplaceAccountType
+      : "admin";
 
   async function requestCode(mobile: string) {
     setBusy(true);
@@ -72,11 +85,15 @@ export function LoginForm({ accountType }: Props) {
         "callbackUrl",
       );
       const defaultCallback =
-        accountType === "vendor" ? "/vendor/dashboard" : "/";
+        loginAccountType === "admin"
+          ? "/admin/dashboard"
+          : loginAccountType === "vendor"
+            ? "/vendor/dashboard"
+            : "/";
       const result = await signIn("credentials", {
         redirect: false,
         login,
-        accountType,
+        accountType: loginAccountType,
         ...credential,
         callbackUrl: callbackUrl ?? defaultCallback,
       });
@@ -94,15 +111,55 @@ export function LoginForm({ accountType }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-7 space-y-4">
-      <div className="flex rounded-xl bg-[#f0f3ee] p-1">
+    <form
+      onSubmit={submit}
+      className={`mt-7 space-y-4 ${
+        accountType === "marketplace"
+          ? "customer-form customer-form-grid"
+          : "admin-login-form"
+      }`}
+    >
+      {accountType === "marketplace" && !lockedAccountType && (
+        <div>
+          <p className="customer-field-label mb-2 text-sm font-semibold">
+            {t("accountType")}
+          </p>
+          <div
+            role="group"
+            aria-label={t("accountType")}
+            className="customer-account-switch grid grid-cols-2 gap-2 rounded-xl p-1"
+          >
+            {(["customer", "vendor"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={marketplaceAccountType === type}
+                onClick={() => {
+                  setMarketplaceAccountType(type);
+                  setError("");
+                  setCodeSent(false);
+                  setDebugCode("");
+                }}
+                className={`customer-account-option focus-ring rounded-lg px-3 py-2.5 text-sm font-semibold ${
+                  marketplaceAccountType === type
+                    ? "bg-white text-[#111827] shadow-sm"
+                    : "text-[#748178]"
+                }`}
+              >
+                {type === "customer" ? t("customerAccount") : t("vendorAccount")}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="customer-mode-switch flex rounded-xl p-1">
         <button
           type="button"
           onClick={() => {
             setMode("password");
             setError("");
           }}
-          className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+          className={`customer-mode-option flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold ${
             mode === "password"
               ? "bg-white text-[#111827] shadow-sm"
               : "text-[#748178]"
@@ -116,7 +173,7 @@ export function LoginForm({ accountType }: Props) {
             setMode("otp");
             setError("");
           }}
-          className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+          className={`customer-mode-option flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold ${
             mode === "otp"
               ? "bg-white text-[#111827] shadow-sm"
               : "text-[#748178]"
@@ -126,42 +183,52 @@ export function LoginForm({ accountType }: Props) {
         </button>
       </div>
 
-      <label className="block text-sm font-semibold text-[#3d4c43]">
+      <label className="customer-field block text-sm font-semibold">
         {mode === "password" ? t("mobileOrEmail") : t("mobile")}
         <input
           name="login"
           type={mode === "password" ? "text" : "tel"}
           autoComplete={mode === "password" ? "username" : "tel"}
           required
-          className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] px-4 py-3 font-normal text-[#17241f]"
+          className="customer-input mt-2 w-full"
         />
       </label>
 
       {mode === "password" ? (
-        <label className="block text-sm font-semibold text-[#3d4c43]">
-          {t("password")}
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] px-4 py-3 font-normal text-[#17241f]"
-          />
+        <label className="customer-field block text-sm font-semibold">
+          <span>{t("password")}</span>
+          <span className="customer-password-control mt-2">
+            <input
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              className="customer-input w-full pr-20"
+            />
+            <button
+              type="button"
+              className="customer-password-toggle"
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {t(showPassword ? "hidePassword" : "showPassword")}
+            </button>
+          </span>
         </label>
       ) : (
         <>
           {codeSent && (
-            <p className="rounded-xl bg-[#eef5e5] px-4 py-3 text-sm text-[#315140]">
+            <p className="customer-status customer-status--success rounded-xl px-4 py-3 text-sm">
               {t("codeSent")}
             </p>
           )}
           {debugCode && process.env.NODE_ENV !== "production" && (
-            <p className="rounded-xl border border-dashed border-[#aabd9c] px-4 py-3 text-sm text-[#315140]">
+            <p className="customer-status customer-status--info rounded-xl px-4 py-3 text-sm">
               {t("devCode")}: <strong className="font-mono">{debugCode}</strong>
             </p>
           )}
           {codeSent && (
-            <label className="block text-sm font-semibold text-[#3d4c43]">
+            <label className="customer-field block text-sm font-semibold">
               {t("otp")}
               <input
                 name="otp"
@@ -169,7 +236,7 @@ export function LoginForm({ accountType }: Props) {
                 autoComplete="one-time-code"
                 maxLength={6}
                 required
-                className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] px-4 py-3 font-normal tracking-[0.2em] text-[#17241f]"
+                className="customer-input mt-2 w-full tracking-[0.2em]"
               />
             </label>
           )}
@@ -177,7 +244,10 @@ export function LoginForm({ accountType }: Props) {
       )}
 
       {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p
+          role="alert"
+          className="customer-status customer-status--error rounded-xl px-4 py-3 text-sm"
+        >
           {error}
         </p>
       )}
@@ -193,38 +263,66 @@ export function LoginForm({ accountType }: Props) {
             ).trim();
             void requestCode(mobile);
           }}
-          className="focus-ring w-full rounded-xl bg-[#111827] px-5 py-3.5 font-bold text-white transition hover:bg-[#245642] disabled:cursor-not-allowed disabled:opacity-60"
+          className="customer-primary-button focus-ring w-full rounded-xl px-5 py-3.5 font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busy ? "…" : t("sendCode")}
+          {busy ? (
+            <span className="inline-flex items-center justify-center gap-2">
+              <span className="customer-spinner" aria-hidden="true" />
+              {t("sendCode")}
+            </span>
+          ) : (
+            t("sendCode")
+          )}
         </button>
       ) : (
         <button
           type="submit"
           disabled={busy}
-          className="focus-ring w-full rounded-xl bg-[#111827] px-5 py-3.5 font-bold text-white transition hover:bg-[#245642] disabled:cursor-not-allowed disabled:opacity-60"
+          className="customer-primary-button focus-ring w-full rounded-xl px-5 py-3.5 font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busy ? "…" : t("signIn")}
+          {busy ? (
+            <span className="inline-flex items-center justify-center gap-2">
+              <span className="customer-spinner" aria-hidden="true" />
+              {t("signIn")}
+            </span>
+          ) : (
+            t("signIn")
+          )}
         </button>
       )}
 
-      <div className="flex items-center justify-between text-sm">
-        <div className="flex flex-wrap gap-4">
-          <Link
-            href={accountType === "vendor" ? "/customer/login" : "/vendor/login"}
-            className="font-semibold text-[#315f49] underline-offset-4 hover:underline"
-          >
-            {accountType === "vendor" ? t("customerLink") : t("vendorLink")}
-          </Link>
-          {accountType === "customer" && (
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        {accountType === "marketplace" ? (
+          <div className="flex flex-wrap gap-4">
             <Link
-              href="/customer/register"
+              href={
+                loginAccountType === "vendor"
+                  ? "/vendor/register"
+                  : "/customer/register"
+              }
               className="font-semibold text-[#315f49] underline-offset-4 hover:underline"
             >
-              {t("registerLink")}
+              {loginAccountType === "vendor"
+                ? t("registerVendor")
+                : t("registerLink")}
             </Link>
-          )}
-        </div>
-        <span className="text-xs text-[#839087]">{t("adminNote")}</span>
+            {!lockedAccountType && (
+              <Link
+                href="/admin/login"
+                className="font-semibold text-[#315f49] underline-offset-4 hover:underline"
+              >
+                {t("adminPortal")}
+              </Link>
+            )}
+          </div>
+        ) : (
+          <Link
+            href="/"
+            className="font-semibold text-[#315f49] underline-offset-4 hover:underline"
+          >
+            {t("returnHome")}
+          </Link>
+        )}
       </div>
     </form>
   );

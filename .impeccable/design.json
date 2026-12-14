@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12",
+  "title": "Design System: Rent Bee TN",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Harbor Ink",
+        "canonical": "#172a35",
+        "tonalRamp": ["#071015", "#0d1b23", "#172a35", "#34454c", "#59676b", "#829092", "#b4bfbb", "#e7ece7"]
+      },
+      "coastal-blue": {
+        "role": "primary",
+        "displayName": "Coastal Blue",
+        "canonical": "#102b38",
+        "tonalRamp": ["#061118", "#0b1c25", "#102b38", "#294652", "#4d6870", "#789094", "#b2c2bf", "#e5ece8"]
+      },
+      "deep-harbor": {
+        "role": "neutral",
+        "displayName": "Deep Harbor",
+        "canonical": "#0b1d2b",
+        "tonalRamp": ["#03080c", "#07121b", "#0b1d2b", "#263a46", "#4d6067", "#7d8c8d", "#b4bfba", "#e6ebe6"]
+      },
+      "night-navigation": {
+        "role": "neutral",
+        "displayName": "Night Navigation",
+        "canonical": "rgba(8, 24, 35, 0.96)",
+        "tonalRamp": ["#03090d", "#07131c", "#10212b", "#2a3a42", "#526067", "#7e898c", "#b5beba", "#e8ece8"]
+      },
+      "night-sky": {
+        "role": "neutral",
+        "displayName": "Night Sky",
+        "canonical": "#091824",
+        "tonalRamp": ["#02070b", "#06111a", "#091824", "#283a44", "#53636a", "#838f90", "#b9c1bb", "#e9ece7"]
+      },
+      "streetlamp-gold": {
+        "role": "tertiary",
+        "displayName": "Streetlamp Gold",
+        "canonical": "#f0c77d",
+        "tonalRamp": ["#35230e", "#62431d", "#956b35", "#c29353", "#f0c77d", "#f4d8a8", "#f8e6c9", "#fcf4e4"]
+      },
+      "sea-glass": {
+        "role": "secondary",
+        "displayName": "Sea Glass",
+        "canonical": "#9bd1c4",
+        "tonalRamp": ["#102b29", "#1a4944", "#39756d", "#67a99b", "#9bd1c4", "#b8e0d6", "#d4eee7", "#eff9f5"]
+      },
+      "mineral-paper": {
+        "role": "neutral",
+        "displayName": "Mineral Paper",
+        "canonical": "#edf2f1",
+        "tonalRamp": ["#1c292d", "#354448", "#59696b", "#819092", "#aab6b5", "#c5cfcd", "#dce4e1", "#edf2f1"]
+      },
+      "mineral-surface": {
+        "role": "neutral",
+        "displayName": "Mineral Surface",
+        "canonical": "#f7f8f3",
+        "tonalRamp": ["#222923", "#3c443b", "#5e685d", "#879084", "#b1b8aa", "#d0d5c9", "#e6e9df", "#f7f8f3"]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "Projection Ivory",
+        "canonical": "#f7f2e8",
+        "tonalRamp": ["#30291d", "#554b38", "#82765e", "#aa9e83", "#cbbfa5", "#e0d7c3", "#eee7d8", "#f7f2e8"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "City Signage Display",
+        "purpose": "Hero headlines and vendor workspace identity."
+      },
+      "body": {
+        "displayName": "Tamil-compatible UI",
+        "purpose": "Readable English and Tamil interface copy."
+      }
+    },
+    "shadows": [
+      {
+        "name": "navigation-depth",
+        "value": "0 12px 34px rgba(4, 17, 26, 0.18)",
+        "purpose": "Separate the sticky navigation from the page."
+      },
+      {
+        "name": "rental-hover",
+        "value": "0 16px 38px rgba(22, 52, 61, 0.12)",
+        "purpose": "Give a hovered rental image a restrained lift."
+      }
+    ],
+    "motion": [
+      {
+        "name": "city-drift",
+        "value": "20s ease-in-out infinite alternate",
+        "purpose": "A slow perspective shift for the illustrative city projection."
+      },
+      {
+        "name": "route-flow",
+        "value": "12s linear infinite",
+        "purpose": "Move the projected route dash without changing layout."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Holds projection elements still and removes transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action on a projected city scene.",
+      "html": "<a class=\"ds-primary\" href=\"#rentals\">Explore rentals</a>",
+      "css": ".ds-primary { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--color-streetlamp-gold); padding: 0.8rem 1.3rem; color: var(--color-coastal-blue); font: 700 0.875rem/1.2 'Noto Sans Tamil', sans-serif; text-decoration: none; transition: background-color 180ms ease, transform 180ms ease; } .ds-primary:hover { transform: translateY(-2px); background: #ffdda0; } .ds-primary:focus-visible { outline: 3px solid #e8ad57; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A lower-emphasis path beside the main rental action.",
+      "html": "<a class=\"ds-secondary\" href=\"#shop\">List your rental</a>",
+      "css": ".ds-secondary { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; border: 1px solid rgba(218, 234, 224, 0.5); border-radius: 999px; background: transparent; padding: 0.8rem 1.3rem; color: var(--color-ivory); font: 700 0.875rem/1.2 'Noto Sans Tamil', sans-serif; text-decoration: none; transition: background-color 180ms ease, border-color 180ms ease; } .ds-secondary:hover { border-color: var(--color-streetlamp-gold); background: rgba(240, 199, 125, 0.1); } .ds-secondary:focus-visible { outline: 3px solid #e8ad57; outline-offset: 3px; }"
+    },
+    {
+      "name": "Rental search",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "A single search field paired with a distinct submit action.",
+      "html": "<label class=\"ds-search\"><span class=\"ds-search-label\">Search rentals</span><input type=\"search\" placeholder=\"Cars, cameras, tools...\"><button type=\"submit\">Search</button></label>",
+      "css": ".ds-search { display: flex; min-height: 48px; color: var(--color-ink); } .ds-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } .ds-search input { min-width: 0; flex: 1; border: 1px solid #b8ccc5; border-right: 0; border-radius: 12px 0 0 12px; background: #f5f7f3; padding: 0.75rem 1rem; color: var(--color-ink); font: 400 0.875rem/1.4 'Noto Sans Tamil', sans-serif; } .ds-search input:focus-visible { outline: 3px solid #e8ad57; outline-offset: 2px; } .ds-search button { border: 0; border-radius: 0 12px 12px 0; background: var(--color-streetlamp-gold); padding: 0.75rem 1rem; color: var(--color-coastal-blue); font: 700 0.875rem/1.2 'Noto Sans Tamil', sans-serif; }"
+    },
+    {
+      "name": "Site navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Persistent brand, search, district, language, and account controls.",
+      "html": "<nav class=\"ds-nav\"><strong>Rent Bee</strong><span>Tamil Nadu</span><a href=\"#rentals\">Browse rentals</a></nav>",
+      "css": ".ds-nav { display: flex; min-height: 76px; align-items: center; gap: 1.25rem; border-bottom: 1px solid rgba(197, 221, 214, 0.18); background: var(--color-night-navigation); padding: 0.75rem 1.25rem; color: var(--color-ivory); font: 500 0.875rem/1.4 'Noto Sans Tamil', sans-serif; } .ds-nav strong { color: #fff; font-weight: 700; } .ds-nav a { color: inherit; text-decoration: none; } .ds-nav a:hover { color: var(--color-streetlamp-gold); } .ds-nav a:focus-visible { outline: 3px solid #e8ad57; outline-offset: 3px; }"
+    },
+    {
+      "name": "Rental listing",
+      "kind": "card",
+      "refersTo": "rental-card",
+      "description": "A real product image and booking facts stay ahead of decoration.",
+      "html": "<article class=\"ds-listing\"><div class=\"ds-listing-image\">Rental image</div><div class=\"ds-listing-body\"><strong>Rental title</strong><span>Area · District</span><b>Daily rate</b></div></article>",
+      "css": ".ds-listing { overflow: hidden; border: 1px solid #cfdbd7; background: var(--color-mineral-surface); color: var(--color-ink); transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; } .ds-listing:hover { transform: translateY(-3px); border-color: #9eae9d; box-shadow: 0 16px 38px rgba(22, 52, 61, 0.12); } .ds-listing-image { display: grid; min-height: 13rem; place-items: center; background: #d7e5df; } .ds-listing-body { display: grid; gap: 0.55rem; padding: 1.25rem; font: 400 0.875rem/1.55 'Noto Sans Tamil', sans-serif; } .ds-listing-body strong, .ds-listing-body b { color: var(--color-coastal-blue); font-weight: 700; }"
+    },
+    {
+      "name": "Projected city scene",
+      "kind": "custom",
+      "refersTo": "city-projection",
+      "description": "Illustrative vector skyline on a perspective plane; never a street map.",
+      "html": "<div class=\"ds-city\" aria-hidden=\"true\"><svg viewBox=\"0 0 320 180\"><path d=\"M0 112h32V72h26v40h27V50h38v62h26V78h31v34h25V62h39v50h76v68H0z\" fill=\"#183b45\" stroke=\"#9bd1c4\"></path><path d=\"M0 124h320M160 112 72 180m88-68 80 68\" fill=\"none\" stroke=\"#9bd1c4\"></path></svg></div>",
+      "css": ".ds-city { overflow: hidden; background: var(--color-night-sky); perspective: 900px; } .ds-city svg { display: block; width: 100%; height: auto; transform: perspective(900px) rotateX(7deg) rotateY(-7deg); animation: ds-city-drift 20s ease-in-out infinite alternate; } @keyframes ds-city-drift { from { transform: perspective(900px) rotateX(7deg) rotateY(-7deg) scale(1.02); } to { transform: perspective(900px) rotateX(9deg) rotateY(-5deg) scale(1.06); } } @media (prefers-reduced-motion: reduce) { .ds-city svg { animation: none; } }"
+    },
+    {
+      "name": "Vendor metrics ledger",
+      "kind": "custom",
+      "refersTo": "vendor-metrics",
+      "description": "Real operational values sit in a ruled strip rather than decorative cards.",
+      "html": "<div class=\"ds-metrics\"><div><span>Booked rent</span><strong>Live value</strong></div><div><span>Active listings</span><strong>Live value</strong></div></div>",
+      "css": ".ds-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid #bdcbc8; color: var(--color-coastal-blue); } .ds-metrics div { display: grid; gap: 0.45rem; padding: 1rem 1.2rem 1rem 0; } .ds-metrics div + div { border-left: 1px solid #bdcbc8; padding-left: 1.2rem; } .ds-metrics span { color: #526a70; font: 600 0.8rem/1.4 'Noto Sans Tamil', sans-serif; } .ds-metrics strong { font: 700 1.75rem/1.1 'Barlow Condensed', 'Noto Sans Tamil', sans-serif; } @media (max-width: 640px) { .ds-metrics { grid-template-columns: 1fr; } .ds-metrics div + div { border-top: 1px solid #bdcbc8; border-left: 0; padding-left: 0; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Living City Atlas",
+    "overview": "Rent Bee TN presents local rental discovery as a projected view of the city: coastal blue sets the night scene, sea-glass linework traces the urban field, and streetlamp gold marks the next action. Barlow Condensed gives English display headlines a sign-like silhouette; Noto Sans Tamil carries both Tamil and English interface copy.\n\nThe Chennai artwork is an original, illustrative vector scene with CSS perspective and restrained motion. It is not a street map or a claim about a shop's precise location. Rental content, prices, account status, and shop actions remain real and easy to scan; the cinematic treatment belongs to the city scene, not to operational data.",
+    "keyCharacteristics": [
+      "Cinematic projected city scene with an explicit illustrative label.",
+      "Deep coastal blues balanced by warm gold actions and mineral surfaces.",
+      "High-contrast, direct controls and readable bilingual copy.",
+      "Flat operational information framed by layered city depth."
+    ],
+    "rules": [
+      {
+        "name": "The City Is a Scene Rule",
+        "body": "The Chennai projection is illustrative, never a precise map or a claim about a shop's position.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Marker Rule",
+        "body": "Reserve streetlamp gold for meaningful actions and city markers; do not scatter it as decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Script Rule",
+        "body": "Keep Tamil and English content on the same readable hierarchy; allow Tamil labels room to wrap.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep product listings, prices, and account states tied to live product data.",
+      "Do label the Chennai scene as illustrative and keep it separate from precise location claims.",
+      "Do keep primary actions obvious and preserve bilingual copy and keyboard focus.",
+      "Do keep the vendor's booking, listing, subscription, payout, and support links easy to scan."
+    ],
+    "donts": [
+      "Don't add decorative sci-fi effects that obscure rental information, controls, or shop tasks.",
+      "Don't imply that the illustrative city projection is a real street map or shop locator.",
+      "Don't invent products, prices, customers, or business metrics for visual effect.",
+      "Don't use motion without a static reduced-motion presentation."
+    ]
+  }
+}

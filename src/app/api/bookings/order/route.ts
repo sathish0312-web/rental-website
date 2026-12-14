@@ -7,7 +7,9 @@ import { calculateBookingQuote } from "@/lib/booking-quote";
 import { assertBookingOtpEncryptionConfigured } from "@/lib/booking-otp";
 import { parseRentalDateRange } from "@/lib/rental-dates";
 import { getRazorpayPaymentProvider } from "@/lib/payments/razorpay";
+import { sendSystemeIoBookingEvent } from "@/lib/integrations/systeme-io";
 import { prisma } from "@/lib/prisma";
+import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 
 export const runtime = "nodejs";
 
@@ -96,9 +98,11 @@ export async function POST(request: Request) {
   };
   let vendorName: string;
   let totalPaise: number;
+  let created = false;
   try {
     const result = await prisma.$transaction(
       async (tx) => {
+        const subscriptionNow = new Date();
         const product = await tx.product.findFirst({
           where: {
             id: parsed.data.productId,
@@ -106,7 +110,7 @@ export async function POST(request: Request) {
             availability: "AVAILABLE",
             category: { isVisible: true },
             vendor: {
-              kycStatus: "APPROVED",
+              ...getVendorKycListingFilter(),
               subscriptions: {
                 some: { status: "ACTIVE", renewsAt: { gt: new Date() } },
               },
@@ -121,7 +125,20 @@ export async function POST(request: Request) {
             minRentalDays: true,
             deliveryAvailable: true,
             deliveryFee: true,
-            vendor: { select: { shopName: true } },
+            vendor: {
+              select: {
+                shopName: true,
+                subscriptions: {
+                  where: {
+                    status: "ACTIVE",
+                    renewsAt: { gt: subscriptionNow },
+                  },
+                  orderBy: { renewsAt: "desc" },
+                  take: 1,
+                  select: { plan: { select: { commissionPct: true } } },
+                },
+              },
+            },
           },
         });
         if (!product) throw new BookingOrderError("PRODUCT_UNAVAILABLE", 404);
@@ -138,6 +155,14 @@ export async function POST(request: Request) {
           throw new BookingOrderError("DELIVERY_UNAVAILABLE", 400);
         }
 
+        const subscriptionPlanCommission =
+          product.vendor.subscriptions[0]?.plan?.commissionPct ??
+          (
+            await tx.subscriptionPlan.findUnique({
+              where: { slug: "basic-verified" },
+              select: { commissionPct: true },
+            })
+          )?.commissionPct;
         const quote = calculateBookingQuote({
           dailyRent: product.dailyRent,
           securityDeposit: product.securityDeposit,
@@ -145,7 +170,8 @@ export async function POST(request: Request) {
           deliveryFee: product.deliveryFee,
           deliverySelected: parsed.data.delivery,
           rentalDays: dates.rentalDays,
-          commissionPercent: settings.commissionPercent,
+          commissionPercent:
+            subscriptionPlanCommission ?? settings.commissionPercent,
         });
         const now = new Date();
         const existingBooking = await tx.booking.findFirst({
@@ -206,6 +232,7 @@ export async function POST(request: Request) {
             },
             vendorName: product.vendor.shopName,
             totalPaise: existingTotalPaise,
+            created: false,
           };
         }
         if (existingBooking) {
@@ -281,6 +308,7 @@ export async function POST(request: Request) {
           },
           vendorName: product.vendor.shopName,
           totalPaise: quote.totalPaise,
+          created: true,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -289,6 +317,7 @@ export async function POST(request: Request) {
     transaction = result.transaction;
     vendorName = result.vendorName;
     totalPaise = result.totalPaise;
+    created = result.created;
   } catch (error) {
     if (error instanceof BookingOrderError) {
       return NextResponse.json(
@@ -306,6 +335,10 @@ export async function POST(request: Request) {
       );
     }
     throw error;
+  }
+
+  if (created) {
+    await sendSystemeIoBookingEvent(booking.id, "booking.created");
   }
 
   if (simulator) {

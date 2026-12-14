@@ -20,7 +20,7 @@ export default async function AdminPayoutsPage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect({
-      href: "/customer/login?callbackUrl=%2Fadmin%2Fpayouts",
+      href: "/admin/login?callbackUrl=%2Fadmin%2Fpayouts",
       locale,
     });
     return null;
@@ -77,6 +77,7 @@ export default async function AdminPayoutsPage({
             endDate: true,
           },
         },
+        deductions: { select: { amount: true } },
       },
     }),
   ]);
@@ -152,7 +153,18 @@ export default async function AdminPayoutsPage({
                   grossRent: payout.grossRent.toNumber(),
                   commission: payout.commission.toNumber(),
                   deliveryAmount: payout.deliveryAmount.toNumber(),
-                  netAmount: payout.netAmount.toNumber(),
+                  netAmount: Math.max(
+                    0,
+                    payout.netAmount.toNumber() -
+                      payout.deductions.reduce(
+                        (sum, deduction) => sum + deduction.amount.toNumber(),
+                        0,
+                      ),
+                  ),
+                  deductionsTotal: payout.deductions.reduce(
+                    (sum, deduction) => sum + deduction.amount.toNumber(),
+                    0,
+                  ),
                   createdAt: dateFormatter.format(payout.createdAt),
                   paidAt: payout.paidAt
                     ? dateFormatter.format(payout.paidAt)

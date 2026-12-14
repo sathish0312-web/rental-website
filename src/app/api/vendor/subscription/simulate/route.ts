@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { activateVendorSubscription } from "@/lib/vendor-subscription";
 
 const simulationSchema = z.object({
   transactionId: z.string().min(1),
@@ -48,8 +49,11 @@ export async function POST(request: Request) {
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.transaction.update({
-      where: { id: transaction.id },
+    const updated = await tx.transaction.updateMany({
+      where: {
+        id: transaction.id,
+        status: { in: ["CREATED", "PENDING"] },
+      },
       data: {
         status: parsed.data.outcome,
         providerPaymentId:
@@ -59,17 +63,17 @@ export async function POST(request: Request) {
         verifiedAt: parsed.data.outcome === "SUCCEEDED" ? now : null,
       },
     });
-    await tx.subscription.update({
-      where: { id: subscriptionId },
-      data:
-        parsed.data.outcome === "SUCCEEDED"
-          ? {
-              status: "ACTIVE",
-              startsAt: now,
-              renewsAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
-            }
-          : { status: "CANCELLED" },
-    });
+    if (updated.count !== 1) {
+      throw new Error("The subscription payment is no longer pending.");
+    }
+    if (parsed.data.outcome === "SUCCEEDED") {
+      await activateVendorSubscription(tx, subscriptionId, now);
+    } else {
+      await tx.vendorSubscription.update({
+        where: { id: subscriptionId },
+        data: { status: "CANCELLED" },
+      });
+    }
   });
 
   return NextResponse.json({ status: parsed.data.outcome });

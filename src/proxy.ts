@@ -13,14 +13,17 @@ export default async function proxy(request: NextRequest) {
     ? pathname.slice(localeMatch[0].length) || "/"
     : pathname;
 
-  if (pathWithoutLocale.startsWith("/admin")) {
+  if (
+    pathWithoutLocale.startsWith("/admin") &&
+    pathWithoutLocale !== "/admin/login"
+  ) {
     const token = await getToken({
       req: request,
       secret: process.env.NEXTAUTH_SECRET,
     });
 
     if (token?.role !== "ADMIN") {
-      const loginUrl = new URL(`/${locale}/customer/login`, request.url);
+      const loginUrl = new URL(`/${locale}/admin/login`, request.url);
       loginUrl.searchParams.set(
         "callbackUrl",
         `${pathname}${request.nextUrl.search}`,
@@ -39,7 +42,8 @@ export default async function proxy(request: NextRequest) {
       secret: process.env.NEXTAUTH_SECRET,
     });
     if (token?.role !== "VENDOR") {
-      const loginUrl = new URL(`/${locale}/vendor/login`, request.url);
+      const loginUrl = new URL(`/${locale}/login`, request.url);
+      loginUrl.searchParams.set("accountType", "vendor");
       loginUrl.searchParams.set(
         "callbackUrl",
         `${pathname}${request.nextUrl.search}`,

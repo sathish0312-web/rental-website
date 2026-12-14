@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isPrismaSchemaMismatch } from "@/lib/prisma-schema-errors";
 
 const createDraftSchema = z.object({ categoryId: z.string().min(1) });
 
@@ -28,25 +29,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ errorCode: "INVALID_CATEGORY" }, { status: 400 });
   }
 
-  const vendorId = await getVendorId(session.user.id);
-  if (!vendorId) {
-    return NextResponse.json({ errorCode: "VENDOR_NOT_FOUND" }, { status: 404 });
-  }
-  const category = await prisma.category.findFirst({
-    where: { id: parsed.data.categoryId, isVisible: true },
-    select: { id: true },
-  });
-  if (!category) {
-    return NextResponse.json({ errorCode: "CATEGORY_UNAVAILABLE" }, { status: 404 });
-  }
+  try {
+    const vendorId = await getVendorId(session.user.id);
+    if (!vendorId) {
+      return NextResponse.json({ errorCode: "VENDOR_NOT_FOUND" }, { status: 404 });
+    }
+    const category = await prisma.category.findFirst({
+      where: { id: parsed.data.categoryId, isVisible: true },
+      select: { id: true },
+    });
+    if (!category) {
+      return NextResponse.json({ errorCode: "CATEGORY_UNAVAILABLE" }, { status: 404 });
+    }
 
-  const draft = await prisma.listingDraft.create({
-    data: {
-      vendorId,
-      currentStep: 2,
-      data: { categoryId: category.id, photos: [] },
-    },
-    select: { id: true, currentStep: true },
-  });
-  return NextResponse.json(draft, { status: 201 });
+    const draft = await prisma.listingDraft.create({
+      data: {
+        vendorId,
+        currentStep: 2,
+        data: { categoryId: category.id, photos: [] },
+      },
+      select: { id: true, currentStep: true },
+    });
+    return NextResponse.json(draft, { status: 201 });
+  } catch (error) {
+    if (isPrismaSchemaMismatch(error)) {
+      console.error("Listing draft database schema is out of date.", error);
+      return NextResponse.json(
+        { errorCode: "DATABASE_SCHEMA_OUT_OF_SYNC" },
+        { status: 503 },
+      );
+    }
+    throw error;
+  }
 }

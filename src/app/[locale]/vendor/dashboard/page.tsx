@@ -4,6 +4,13 @@ import { Link, redirect } from "@/i18n/navigation";
 import { authOptions } from "@/lib/auth";
 import { formatRupees } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
+import { isPrismaSchemaMismatch } from "@/lib/prisma-schema-errors";
+import { DatabaseSetupNotice } from "@/components/database-setup-notice";
+import {
+  isDevKycBypassEnabled,
+  isVendorKycEligibleForListings,
+} from "@/lib/vendor-kyc";
+import { ChennaiCityProjection } from "@/components/chennai-city-projection";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +34,9 @@ export default async function VendorDashboardPage({
     return null;
   }
 
-  const vendor = await prisma.vendor.findUnique({
+  const t = await getTranslations("VendorDashboard");
+  const subscriptionT = await getTranslations("VendorSubscription");
+  const vendorQuery = prisma.vendor.findUnique({
     where: { userId: session.user.id },
     include: {
       subscriptions: {
@@ -37,13 +46,29 @@ export default async function VendorDashboardPage({
       },
     },
   });
+  let vendor: Awaited<typeof vendorQuery>;
+  try {
+    vendor = await vendorQuery;
+  } catch (error) {
+    if (!isPrismaSchemaMismatch(error)) throw error;
+    console.error("Vendor dashboard schema is not installed.", error);
+    return (
+      <DatabaseSetupNotice
+        title={subscriptionT("databaseSetupTitle")}
+        message={subscriptionT("databaseSetupError")}
+      />
+    );
+  }
   if (!vendor) {
     redirect({ href: "/vendor/register", locale });
     return null;
   }
 
-  const [bookings, activeBookings, activeListings] =
-    await Promise.all([
+  let bookings;
+  let activeBookings;
+  let activeListings;
+  try {
+    [bookings, activeBookings, activeListings] = await Promise.all([
       prisma.booking.aggregate({
         where: {
           vendorId: vendor.id,
@@ -67,9 +92,24 @@ export default async function VendorDashboardPage({
         where: { vendorId: vendor.id, status: "ACTIVE" },
       }),
     ]);
+  } catch (error) {
+    if (!isPrismaSchemaMismatch(error)) throw error;
+    console.error("Vendor dashboard schema is not installed.", error);
+    return (
+      <DatabaseSetupNotice
+        title={subscriptionT("databaseSetupTitle")}
+        message={subscriptionT("databaseSetupError")}
+      />
+    );
+  }
 
-  const t = await getTranslations("VendorDashboard");
+  const districtT = await getTranslations("Districts");
   const subscriptionActive = vendor.subscriptions.length > 0;
+  const kycEligible = isVendorKycEligibleForListings(vendor.kycStatus);
+  const kycBypassActive =
+    isDevKycBypassEnabled() &&
+    vendor.kycStatus !== "APPROVED" &&
+    kycEligible;
   const metrics = [
     { label: t("grossBookings"), amount: bookings._sum.rentAmount },
     {
@@ -81,47 +121,50 @@ export default async function VendorDashboardPage({
   ];
 
   return (
-    <main className="page-shell py-12 sm:py-16">
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#738178]">
-            {t("eyebrow")}
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            {t("title")}
-          </h1>
-          <p className="mt-2 text-sm text-[#66736d]">
-            {vendor.shopName} · {vendor.area}
-          </p>
+    <main className="vendor-console page-shell">
+      <div
+        aria-hidden="true"
+        className="sr-only"
+        dangerouslySetInnerHTML={{
+          __html:
+            "<!-- THESIS: Make shop operations feel like steering a live local marketplace, without dressing business data as decoration. OWN-WORLD: Coastal-blue operation panels, clear mineral surfaces, sea-glass city linework, and warm route markers. STORY: See the shop and account state, read real booking/listing metrics, then jump directly to the needed task. FIRST VIEWPORT: A cinematic regional projection anchors the shop identity and listing action; a ruled metrics ledger follows, then account status and workflow links. FORM: Candidate 7 of the grounded directions; spatial city atlas; slow city-projection drift staging; seed ea9d2ce3. -->",
+        }}
+      />
+      <section className="vendor-console__hero">
+        <div className="vendor-console__hero-art">
+          <ChennaiCityProjection />
         </div>
-        <Link
-          href="/vendor/list/step-1"
-          className="focus-ring rounded-full bg-[#111827] px-5 py-3 text-center text-sm font-bold text-white"
-        >
-          + {t("listItem")}
-        </Link>
-      </div>
-
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => (
-          <article
-            key={metric.label}
-            className="soft-shadow rounded-2xl border border-[#e5e9e1] bg-white p-5"
+        <div className="vendor-console__hero-copy">
+          <h1 className="vendor-console__hero-title">{t("title")}</h1>
+          <p className="vendor-console__shop">
+            {vendor.shopName} · {vendor.area} · {districtT(vendor.district)}
+          </p>
+          <Link
+            href="/vendor/list/step-1"
+            className="focus-ring vendor-console__hero-action"
           >
-            <p className="text-sm font-semibold text-[#718078]">{metric.label}</p>
-            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#111827]">
+            {t("listItem")} <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+      </section>
+
+      <section className="vendor-console__metrics" aria-label={t("snapshot")}>
+        {metrics.map((metric) => (
+          <div key={metric.label} className="vendor-console__metric">
+            <p className="vendor-console__metric-label">{metric.label}</p>
+            <p className="vendor-console__metric-value">
               {"value" in metric
                 ? metric.value
                 : formatRupees(metric.amount?.toString() ?? "0")}
             </p>
-          </article>
+          </div>
         ))}
       </section>
 
-      <section className="mt-6 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-3xl border border-[#e5e9e1] bg-white p-6 sm:p-8">
-          <h2 className="text-xl font-bold">{t("accountStatus")}</h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <section className="vendor-console__sections">
+        <div className="vendor-console__panel">
+          <h2 className="vendor-console__panel-title">{t("accountStatus")}</h2>
+          <div className="vendor-console__status-list">
             <Status
               label={t("kyc")}
               value={t(`kycStatus.${vendor.kycStatus}`)}
@@ -133,31 +176,82 @@ export default async function VendorDashboardPage({
               active={subscriptionActive}
             />
           </div>
-          <p className="mt-5 text-sm leading-6 text-[#66736d]">
-            {vendor.kycStatus !== "APPROVED"
+          <p className="vendor-console__note">
+            {!kycEligible
               ? t("kycMessage")
               : !subscriptionActive
                 ? t("subscriptionMessage")
-                : t("approvedMessage")}
+                : kycBypassActive
+                  ? t("kycBypassApprovedMessage")
+                  : t("approvedMessage")}
           </p>
+          {kycBypassActive && (
+            <p
+              role="status"
+              className="mt-3 rounded-xl border border-[#e4c98f] bg-[#fff8e9] px-4 py-3 text-sm leading-6 text-[#725721]"
+            >
+              {t("kycBypassNotice")}
+            </p>
+          )}
         </div>
 
-        <div className="rounded-3xl bg-[#111827] p-6 text-white sm:p-8">
-          <h2 className="text-xl font-bold">{t("quickLinks")}</h2>
-          <div className="mt-5 grid gap-2">
-            <DashboardLink href="/vendor/products" label={t("manageProducts")} />
-            <DashboardLink href="/vendor/list/step-1" label={t("listItem")} />
-            <DashboardLink href="/vendor/subscription" label={t("subscription")} />
-            <DashboardLink href="/vendor/bookings" label={t("manageBookings")} />
-            <DashboardLink href="/vendor/payouts" label={t("payoutLedger")} />
-            <DashboardLink href="/vendor/support" label={t("support")} />
+        <div className="vendor-console__panel vendor-console__links">
+          <div className="vendor-console__workspace-heading">
+            <div>
+              <p className="vendor-console__workspace-eyebrow">
+                {t("workspaceLabel")}
+              </p>
+              <h2 className="vendor-console__panel-title">
+                {t("quickLinks")}
+              </h2>
+              <p className="vendor-console__links-description">
+                {t("quickLinksDescription")}
+              </p>
+            </div>
+            <Link
+              href="/vendor/list/step-1"
+              className="focus-ring vendor-console__workspace-action"
+            >
+              <span aria-hidden="true">＋</span>
+              {t("listItem")}
+            </Link>
+          </div>
+          <div className="vendor-console__link-list">
+            <DashboardLink
+              href="/vendor/products"
+              icon="inventory"
+              label={t("manageProducts")}
+              description={t("manageProductsHint")}
+            />
+            <DashboardLink
+              href="/vendor/subscription"
+              icon="subscription"
+              label={t("subscription")}
+              description={t("subscriptionHint")}
+            />
+            <DashboardLink
+              href="/vendor/bookings"
+              icon="bookings"
+              label={t("manageBookings")}
+              description={t("manageBookingsHint")}
+            />
+            <DashboardLink
+              href="/vendor/payouts"
+              icon="payouts"
+              label={t("payoutLedger")}
+              description={t("payoutLedgerHint")}
+            />
+            <DashboardLink
+              href="/vendor/support"
+              icon="support"
+              label={t("support")}
+              description={t("supportHint")}
+            />
           </div>
         </div>
       </section>
 
-      <p className="mt-6 rounded-2xl border border-[#e5e9e1] bg-[#f7f8f3] p-4 text-sm leading-6 text-[#66736d]">
-        {t("payoutFormula")}
-      </p>
+      <p className="vendor-console__payout">{t("payoutFormula")}</p>
     </main>
   );
 }
@@ -172,12 +266,11 @@ function Status({
   active: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#f7f8f3] p-4">
-      <span className="text-sm font-semibold text-[#52645a]">{label}</span>
+    <div className="vendor-console__status">
+      <span className="font-semibold">{label}</span>
       <span
-        className={`rounded-full px-3 py-1 text-xs font-bold ${
-          active ? "bg-[#e0efd8] text-[#315140]" : "bg-[#f3eadc] text-[#795a32]"
-        }`}
+        className="vendor-console__status-value"
+        data-active={active}
       >
         {value}
       </span>
@@ -185,13 +278,72 @@ function Status({
   );
 }
 
-function DashboardLink({ href, label }: { href: string; label: string }) {
+function DashboardLink({
+  href,
+  icon,
+  label,
+  description,
+}: {
+  href: string;
+  icon: "inventory" | "subscription" | "bookings" | "payouts" | "support";
+  label: string;
+  description: string;
+}) {
+  const iconContent = {
+    inventory: (
+      <>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+        <path d="M3.5 9.5h17M9 19.5v-10" />
+      </>
+    ),
+    subscription: (
+      <>
+        <rect x="5" y="3.5" width="14" height="17" rx="2" />
+        <path d="M8.5 8h7M8.5 12h7M8.5 16h4" />
+      </>
+    ),
+    bookings: (
+      <>
+        <rect x="3.5" y="5.5" width="17" height="15" rx="2.5" />
+        <path d="M8 3.5v4M16 3.5v4M3.5 10h17" />
+      </>
+    ),
+    payouts: (
+      <>
+        <rect x="4" y="5" width="16" height="15" rx="2.5" />
+        <path d="M7.5 9h9M7.5 13h9M7.5 17h4" />
+      </>
+    ),
+    support: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 4M12 16.5h.01" />
+      </>
+    ),
+  }[icon];
+
   return (
     <Link
       href={href}
-      className="focus-ring rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+      className="focus-ring vendor-console__link"
     >
-      {label} <span aria-hidden="true">→</span>
+      <span className="vendor-console__link-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {iconContent}
+        </svg>
+      </span>
+      <span className="vendor-console__link-copy">
+        <span className="vendor-console__link-label">{label}</span>
+        <span className="vendor-console__link-description">{description}</span>
+      </span>
+      <span className="vendor-console__link-arrow" aria-hidden="true">↗</span>
     </Link>
   );
 }

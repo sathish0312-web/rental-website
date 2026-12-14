@@ -4,7 +4,9 @@ import { Link } from "@/i18n/navigation";
 import { ProductBookingPanel } from "@/components/product-booking-panel";
 import { ProductGallery } from "@/components/product-gallery";
 import { PreBookingChat } from "@/components/pre-booking-chat";
+import { getCategorySpecificationFields } from "@/lib/category-specifications";
 import { prisma } from "@/lib/prisma";
+import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 import { getIndiaToday } from "@/lib/rental-dates";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +39,7 @@ export default async function ProductPage({
       availability: "AVAILABLE",
       category: { isVisible: true },
       vendor: {
-        kycStatus: "APPROVED",
+        ...getVendorKycListingFilter(),
         subscriptions: {
           some: { status: "ACTIVE", renewsAt: { gt: new Date() } },
         },
@@ -73,6 +75,13 @@ export default async function ProductPage({
   const homeT = await getTranslations("Home");
   const districtT = await getTranslations("Districts");
   const conditionT = await getTranslations("ProductConditions");
+  const attributesT = await getTranslations("CategoryAttributes");
+  const categoryAttributeLabels = new Map(
+    getCategorySpecificationFields(product.category.slug).map((field) => [
+      field.key,
+      attributesT(field.key),
+    ]),
+  );
   const categoryName =
     locale === "ta"
       ? product.category.nameTa
@@ -82,7 +91,16 @@ export default async function ProductPage({
     product.specs &&
     typeof product.specs === "object" &&
     !Array.isArray(product.specs)
-      ? Object.entries(product.specs)
+      ? Object.entries(product.specs).map(([key, value]) => ({
+          key,
+          label: categoryAttributeLabels.get(key) ?? key,
+          value:
+            typeof value === "boolean"
+              ? attributesT(value ? "yes" : "no")
+              : typeof value === "string" || typeof value === "number"
+                ? String(value)
+                : "",
+        }))
       : [];
   const photos = product.imageUrls
     .slice(0, 5)
@@ -92,17 +110,17 @@ export default async function ProductPage({
     product.category.icon || categoryEmojis[product.category.slug] || "📦";
 
   return (
-    <main className="min-h-[65vh] bg-[#f2f4f7] py-6 sm:py-10">
+    <main className="customer-page-enter min-h-[65vh] bg-[#edf2f1] py-6 sm:py-10">
       <div className="page-shell">
         <Link
           href={`/category/${product.category.slug}`}
-          className="text-sm font-semibold text-[#475467] hover:text-[#111827]"
+          className="customer-back-link text-sm font-semibold"
         >
           ← {categoryName}
         </Link>
 
-        <div className="mt-5 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-          <section className="min-w-0 rounded-2xl border border-[#e4e7ec] bg-white p-4 shadow-sm sm:p-6">
+        <div className="customer-stagger mt-5 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <section className="customer-detail-card min-w-0 rounded-[26px] border border-[#dce6e1] bg-white p-4 shadow-sm sm:p-6">
             <ProductGallery
               images={photos}
               title={product.title}
@@ -151,7 +169,7 @@ export default async function ProductPage({
               </div>
             </div>
 
-            {product.description && specs.length === 0 && (
+            {product.description && (
               <div className="mt-6 border-t border-[#eaecf0] pt-5">
                 <h2 className="font-bold text-[#111827]">{t("description")}</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#475467]">
@@ -164,18 +182,14 @@ export default async function ProductPage({
               <div className="mt-6 border-t border-[#eaecf0] pt-5">
                 <h2 className="font-bold text-[#111827]">{t("specifications")}</h2>
                 <dl className="mt-3 divide-y divide-[#eaecf0]">
-                  {specs.map(([label, value]) => (
+                  {specs.map((spec) => (
                     <div
-                      key={label}
+                      key={spec.key}
                       className="flex justify-between gap-4 py-2.5 text-sm"
                     >
-                      <dt className="text-[#667085]">{label}</dt>
+                      <dt className="text-[#667085]">{spec.label}</dt>
                       <dd className="text-right font-medium text-[#344054]">
-                        {typeof value === "string" ||
-                        typeof value === "number" ||
-                        typeof value === "boolean"
-                          ? String(value)
-                          : ""}
+                        {spec.value}
                       </dd>
                     </div>
                   ))}
@@ -200,7 +214,7 @@ export default async function ProductPage({
             )}
           </section>
 
-          <aside className="space-y-4">
+          <aside className="customer-product-aside space-y-4">
             <ProductBookingPanel
               productId={product.id}
               today={today}
@@ -210,7 +224,7 @@ export default async function ProductPage({
               deliveryAvailable={product.deliveryAvailable}
               deliveryFee={product.deliveryFee.toNumber()}
             />
-            <section className="rounded-2xl border border-[#e4e7ec] bg-white p-5">
+            <section className="customer-detail-card rounded-[22px] border border-[#dce6e1] bg-white p-5">
               <h2 className="font-bold text-[#111827]">{t("verifiedTitle")}</h2>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
                 {t("verifiedDescription")}

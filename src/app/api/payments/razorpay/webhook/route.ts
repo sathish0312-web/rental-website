@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { markBookingPaid } from "@/lib/booking-otp";
 import { prisma } from "@/lib/prisma";
 import { getRazorpayPaymentProvider } from "@/lib/payments/razorpay";
+import { activateVendorSubscription } from "@/lib/vendor-subscription";
+import { sendSystemeIoBookingEvent } from "@/lib/integrations/systeme-io";
 
 export const runtime = "nodejs";
 
@@ -65,7 +67,11 @@ export async function POST(request: Request) {
 
   const paymentTransaction = await prisma.transaction.findUnique({
     where: { providerOrderId: payment.order_id },
-    include: { subscription: true, booking: { select: { id: true } } },
+    include: {
+      subscription: true,
+      booking: { select: { id: true } },
+      listingBoost: { select: { id: true } },
+    },
   });
   if (!paymentTransaction) {
     return NextResponse.json({ error: "Payment order not found." }, { status: 404 });
@@ -99,14 +105,11 @@ export async function POST(request: Request) {
       if (!paymentTransaction.subscription) {
         throw new Error("Subscription payment has no subscription record.");
       }
-      await tx.subscription.update({
-        where: { id: paymentTransaction.subscription.id },
-        data: {
-          status: "ACTIVE",
-          startsAt: now,
-          renewsAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
-        },
-      });
+      await activateVendorSubscription(
+        tx,
+        paymentTransaction.subscription.id,
+        now,
+      );
       return;
     }
 
@@ -118,10 +121,28 @@ export async function POST(request: Request) {
       return;
     }
 
+    if (paymentTransaction.type === "LISTING_BOOST") {
+      if (!paymentTransaction.listingBoost) {
+        throw new Error("Listing boost payment has no boost record.");
+      }
+      await tx.listingBoost.update({
+        where: { id: paymentTransaction.listingBoost.id },
+        data: {
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+      return;
+    }
+
     throw new Error(
       `Unsupported captured payment transaction type: ${paymentTransaction.type}`,
     );
   });
+
+  if (paymentTransaction.type === "BOOKING_PAYMENT" && paymentTransaction.booking) {
+    await sendSystemeIoBookingEvent(paymentTransaction.booking.id, "booking.paid");
+  }
 
   return NextResponse.json({ received: true });
 }

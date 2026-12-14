@@ -28,7 +28,7 @@ export function ProductGallery({
 
   return (
     <div>
-      <div className="relative grid aspect-[4/3] overflow-hidden rounded-2xl bg-[#f2f4f7] sm:aspect-[5/4]">
+      <div className="customer-gallery-stage relative grid aspect-[4/3] overflow-hidden rounded-[22px] bg-[#e8efeb] sm:aspect-[5/4]">
         {showImage ? (
           <Image
             src={activeImage}
@@ -36,7 +36,7 @@ export function ProductGallery({
             fill
             sizes="(max-width: 768px) 100vw, 55vw"
             unoptimized
-            className="object-contain"
+            className="customer-gallery-image object-contain"
             onError={() => markImageFailed(selected)}
           />
         ) : (
@@ -60,7 +60,7 @@ export function ProductGallery({
               aria-pressed={selected === index}
               className={`relative size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-[#f2f4f7] ${
                 selected === index
-                  ? "border-[#111827]"
+                  ? "border-[#315f49]"
                   : "border-transparent"
               }`}
             >

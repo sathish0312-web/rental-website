@@ -9,7 +9,7 @@ const credentialsSchema = z.object({
   login: z.string().trim().min(1),
   password: z.string().optional(),
   otp: z.string().regex(/^\d{6}$/).optional(),
-  accountType: z.enum(["customer", "vendor"]).optional(),
+  accountType: z.enum(["customer", "vendor", "admin"]).optional(),
 });
 
 function normalizeMobile(value: string) {
@@ -23,7 +23,7 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   pages: {
-    signIn: "/customer/login",
+    signIn: "/login",
   },
   providers: [
     CredentialsProvider({
@@ -144,8 +144,9 @@ export const authOptions: NextAuthOptions = {
 
 function accountMatches(
   role: "CUSTOMER" | "VENDOR" | "ADMIN",
-  accountType?: "customer" | "vendor",
+  accountType?: "customer" | "vendor" | "admin",
 ) {
+  if (accountType === "admin") return role === "ADMIN";
   if (accountType === "vendor") return role === "VENDOR";
-  return role !== "VENDOR";
+  return role === "CUSTOMER";
 }

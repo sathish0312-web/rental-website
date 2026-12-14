@@ -108,18 +108,34 @@ export default async function CustomerBookingDetailPage({
   );
   const totalPaid =
     payment?.status === "SUCCEEDED" ? payment.amount.toNumber() : 0;
+  const progressIndex =
+    booking.status === "PENDING_PAYMENT"
+      ? 0
+      : booking.status === "PAID"
+        ? 1
+        : booking.status === "PICKED_UP"
+          ? 2
+          : booking.status === "RETURNED"
+            ? 3
+            : 4;
+  const progressSteps = [
+    t("progressPayment"),
+    t("progressPickup"),
+    t("progressReturn"),
+    t("progressComplete"),
+  ];
 
   return (
-    <main className="min-h-[65vh] bg-[#f2f4f7] py-8 sm:py-12">
+    <main className="customer-page-enter min-h-[65vh] bg-[#edf2f1] py-8 sm:py-12">
       <div className="page-shell max-w-4xl">
         <Link
           href="/customer/bookings"
-          className="text-sm font-semibold text-[#475467] hover:text-[#111827]"
+          className="customer-back-link text-sm font-semibold"
         >
           ← {t("back")}
         </Link>
-        <section className="mt-5 overflow-hidden rounded-2xl border border-[#e4e7ec] bg-white shadow-sm">
-          <div className="bg-[#111827] p-6 text-white sm:p-8">
+        <section className="customer-detail-card mt-5 overflow-hidden rounded-[26px] border border-[#dce6e1] bg-white shadow-sm">
+          <div className="bg-[#102b38] p-6 text-white sm:p-8">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#ffc928]">
               {t("eyebrow")}
             </p>
@@ -138,6 +154,35 @@ export default async function CustomerBookingDetailPage({
           </div>
 
           <div className="p-6 sm:p-8">
+            {!["CANCELLED", "DISPUTED"].includes(booking.status) && (
+              <section className="rounded-2xl border border-[#e2ebe3] bg-[#f7faf6] p-4 sm:p-5">
+                <h2 className="mb-4 text-sm font-bold text-[#264b39]">
+                  {t("progressTitle")}
+                </h2>
+                <ol className="customer-booking-timeline">
+                  {progressSteps.map((step, index) => {
+                    const state =
+                      index < progressIndex
+                        ? "complete"
+                        : index === progressIndex
+                          ? "active"
+                          : "pending";
+                    return (
+                      <li
+                        key={step}
+                        data-state={state}
+                        aria-current={state === "active" ? "step" : undefined}
+                      >
+                        <span className="customer-booking-timeline__dot">
+                          {state === "complete" ? "✓" : index + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
             {booking.status === "CANCELLED" && (
               <p className="mb-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
                 {refundRecorded

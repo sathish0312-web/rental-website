@@ -17,7 +17,7 @@ export default async function AdminSupportPage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect({
-      href: "/customer/login?callbackUrl=%2Fadmin%2Fsupport",
+      href: "/admin/login?callbackUrl=%2Fadmin%2Fsupport",
       locale,
     });
     return null;

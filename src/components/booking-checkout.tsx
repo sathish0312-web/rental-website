@@ -55,6 +55,13 @@ export function BookingCheckout({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+
+  function showConfirmation(id: string) {
+    setConfirmed(true);
+    playBookingSuccessSound();
+    window.setTimeout(() => router.push(`/customer/booking/${id}`), 2200);
+  }
 
   async function createOrder() {
     setBusy(true);
@@ -112,7 +119,7 @@ export function BookingCheckout({
         return;
       }
       if (outcome === "SUCCEEDED") {
-        router.push(`/customer/booking/${result.bookingId}`);
+        showConfirmation(result.bookingId);
         return;
       }
       setMessage(t("simulationFailed"));
@@ -134,7 +141,7 @@ export function BookingCheckout({
       key: razorpayOrder.keyId,
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
-      name: "NammaRent TN",
+      name: "Rent Bee",
       description: t("paymentDescription"),
       order_id: razorpayOrder.orderId,
       prefill: { name: customerName },
@@ -164,7 +171,7 @@ export function BookingCheckout({
         if (!response.ok) continue;
         const result = (await response.json()) as { status?: string };
         if (result.status === "PAID") {
-          router.push(`/customer/booking/${id}`);
+          showConfirmation(id);
           return;
         }
       } catch {
@@ -176,13 +183,45 @@ export function BookingCheckout({
 
   return (
     <div>
+      {confirmed && (
+        <div className="booking-success-overlay">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-success-title"
+            className="booking-success-card"
+          >
+            <div className="booking-success-icon" aria-hidden="true">
+              <svg viewBox="0 0 52 52">
+                <path d="m14 27 8 8 17-19" />
+              </svg>
+            </div>
+            <h2 id="booking-success-title">{t("bookingSuccessTitle")}</h2>
+            <p>{t("bookingSuccessText")}</p>
+            <button
+              type="button"
+              onClick={() => router.push(`/customer/booking/${bookingId}`)}
+              className="customer-primary-button focus-ring mt-5 rounded-xl px-5 py-3 text-sm font-bold"
+            >
+              {t("continueToBooking")}
+            </button>
+          </section>
+        </div>
+      )}
       <button
         type="button"
         disabled={busy || Boolean(bookingId)}
         onClick={() => void createOrder()}
-        className="focus-ring w-full rounded-xl bg-[#ffc928] px-5 py-4 font-bold text-[#111827] transition hover:bg-[#f5b400] disabled:cursor-not-allowed disabled:opacity-60"
+        className="customer-primary-button focus-ring w-full rounded-xl px-5 py-4 font-bold disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {busy ? t("processing") : t("payNow", { amount: formatAmount(amount) })}
+        {busy ? (
+          <span className="inline-flex items-center justify-center gap-2">
+            <span className="customer-spinner" aria-hidden="true" />
+            {t("processing")}
+          </span>
+        ) : (
+          t("payNow", { amount: formatAmount(amount) })
+        )}
       </button>
       {razorpayOrder && retryPayment && (
         <button
@@ -195,13 +234,13 @@ export function BookingCheckout({
               .catch(() => setError(t("errorDefault")))
               .finally(() => setBusy(false));
           }}
-          className="focus-ring mt-3 w-full rounded-xl border border-[#d0d5dd] px-5 py-3 font-semibold text-[#344054] disabled:opacity-50"
+          className="focus-ring mt-3 w-full rounded-xl border border-[#cbd9ce] bg-white px-5 py-3 font-semibold text-[#315140] transition hover:bg-[#f3f7f1] disabled:opacity-50"
         >
           {t("retryPayment")}
         </button>
       )}
       {simulatorEnabled && order && (
-        <div className="mt-4 rounded-xl border border-dashed border-[#d0d5dd] bg-[#f8fafc] p-4">
+        <div className="mt-4 rounded-xl border border-dashed border-[#b8cdbd] bg-[#f5f8f3] p-4">
           <p className="text-sm font-semibold text-[#475467]">
             {t("simulatorNote")}
           </p>
@@ -226,7 +265,11 @@ export function BookingCheckout({
         </div>
       )}
       {message && (
-        <p role="status" className="mt-4 rounded-xl bg-[#eff6ff] px-4 py-3 text-sm text-[#1e3a8a]">
+        <p
+          role="status"
+          aria-live="polite"
+          className="customer-status customer-status--success mt-4 rounded-xl px-4 py-3 text-sm"
+        >
           {message}
         </p>
       )}
@@ -236,7 +279,10 @@ export function BookingCheckout({
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p
+          role="alert"
+          className="customer-status customer-status--error mt-4 rounded-xl px-4 py-3 text-sm"
+        >
           {error}
         </p>
       )}
@@ -250,6 +296,30 @@ function formatAmount(amount: number) {
     currency: "INR",
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+function playBookingSuccessSound() {
+  try {
+    const context = new AudioContext();
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.connect(context.destination);
+    for (const [index, frequency] of [660, 880].entries()) {
+      const oscillator = context.createOscillator();
+      const start = context.currentTime + index * 0.12;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.connect(gain);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+      oscillator.start(start);
+      oscillator.stop(start + 0.19);
+    }
+    window.setTimeout(() => void context.close(), 600);
+  } catch {
+    // Audio is a progressive enhancement; confirmation never depends on it.
+  }
 }
 
 function errorKey(result: OrderResponse | { errorCode?: string }) {

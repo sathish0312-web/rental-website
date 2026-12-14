@@ -83,7 +83,7 @@ export default async function CustomerBookingsPage({
     return (
       <article
         key={booking.id}
-        className="rounded-2xl border border-[#e4e7ec] bg-white p-5 shadow-sm"
+        className="customer-card-lift rounded-[22px] border border-[#dce6e1] bg-white p-5 shadow-sm"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -139,22 +139,50 @@ export default async function CustomerBookingsPage({
   ] as const;
 
   return (
-    <main className="min-h-[65vh] bg-[#f2f4f7] py-8 sm:py-12">
+    <main className="customer-page-enter min-h-[65vh] bg-[#edf2f1] py-8 sm:py-12">
       <div className="page-shell">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#667085]">
-          {t("eyebrow")}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#111827]">
-          {t("title")}
-        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#648274]">
+              {t("eyebrow")}
+            </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#102b38] sm:text-4xl">
+              {t("title")}
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[#65796c]">
+              {t("journeyNote")}
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="focus-ring rounded-full border border-[#cbd9ce] bg-white px-4 py-2.5 text-sm font-bold text-[#315f49] transition hover:border-[#8eaa96] hover:bg-[#f4f8f2]"
+          >
+            {t("browseRentals")} <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+        <nav
+          aria-label={t("title")}
+          className="customer-booking-stats mt-6"
+        >
+          {[
+            { id: "upcoming", label: t("upcoming"), count: upcoming.length },
+            { id: "active", label: t("active"), count: active.length },
+            { id: "completed", label: t("completed"), count: completed.length },
+          ].map((item) => (
+            <a className="customer-booking-stat" href={`#${item.id}`} key={item.id}>
+              <strong>{item.count}</strong>
+              <span>{item.label}</span>
+            </a>
+          ))}
+        </nav>
         <div className="mt-7 space-y-8">
           {sections.map((section) => (
-            <section key={section.key}>
-              <h2 className="mb-3 text-xl font-bold text-[#111827]">
+            <section id={section.key} key={section.key}>
+              <h2 className="mb-3 text-xl font-bold text-[#102b38]">
                 {section.title}
               </h2>
               {section.items.length ? (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="customer-stagger grid gap-4 lg:grid-cols-2">
                   {section.items.map(renderBooking)}
                 </div>
               ) : (

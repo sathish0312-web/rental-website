@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { markBookingPaid } from "@/lib/booking-otp";
+import { sendSystemeIoBookingEvent } from "@/lib/integrations/systeme-io";
 import { prisma } from "@/lib/prisma";
 
 const simulationSchema = z.object({
@@ -79,6 +80,10 @@ export async function POST(request: Request) {
       }
     }
   });
+
+  if (parsed.data.outcome === "SUCCEEDED") {
+    await sendSystemeIoBookingEvent(transaction.booking.id, "booking.paid");
+  }
 
   return NextResponse.json({
     status: parsed.data.outcome,

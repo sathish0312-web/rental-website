@@ -65,6 +65,7 @@ export function SiteBreadcrumbs({
         products: "vendorProducts",
         bookings: "vendorBookings",
         payouts: "wallet",
+        profile: "vendorProfile",
         support: "support",
       };
       const key = vendorPages[parts[1]];
@@ -109,6 +110,7 @@ export function SiteBreadcrumbs({
         login: "customerLogin",
         register: "customerRegister",
         bookings: "customerBookings",
+        profile: "customerProfile",
         support: "support",
       };
       const key = customerPages[parts[1]];
@@ -121,7 +123,7 @@ export function SiteBreadcrumbs({
   return (
     <nav
       aria-label={t("label")}
-      className="page-shell py-3 text-sm text-[#667085]"
+      className="page-shell py-3 text-sm text-[#526a70]"
     >
       <ol className="flex flex-wrap items-center gap-2">
         {crumbs.map((crumb, index) => (
@@ -130,7 +132,7 @@ export function SiteBreadcrumbs({
             {crumb.href && index < crumbs.length - 1 ? (
               <Link
                 href={crumb.href}
-                className="font-semibold hover:text-[#111827]"
+                className="font-semibold hover:text-[#173544]"
               >
                 {crumb.label}
               </Link>
@@ -139,7 +141,7 @@ export function SiteBreadcrumbs({
                 aria-current={index === crumbs.length - 1 ? "page" : undefined}
                 className={
                   index === crumbs.length - 1
-                    ? "font-semibold text-[#111827]"
+                    ? "font-semibold text-[#173544]"
                     : undefined
                 }
               >

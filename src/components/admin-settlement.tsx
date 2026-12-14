@@ -24,6 +24,7 @@ type PayoutRow = {
   commission: number;
   deliveryAmount: number;
   netAmount: number;
+  deductionsTotal: number;
   status: PayoutStatus;
   reference: string | null;
   paidAt: string | null;
@@ -45,6 +46,7 @@ function messageKey(errorCode?: string) {
     case "BOOKING_STATE_CHANGED":
     case "INVALID_PAYOUT_STATE":
     case "PAYOUT_STATE_CHANGED":
+    case "PAYOUT_FULLY_DEDUCTED":
       return "stateChanged";
     case "BOOKING_NOT_FOUND":
     case "PAYOUT_NOT_FOUND":
@@ -187,7 +189,9 @@ export function AdminPayoutCard({ payout }: { payout: PayoutRow }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const canPay = payout.status === "ELIGIBLE" || payout.status === "PENDING";
+  const canPay =
+    payout.netAmount > 0 &&
+    (payout.status === "ELIGIBLE" || payout.status === "PENDING");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,6 +239,11 @@ export function AdminPayoutCard({ payout }: { payout: PayoutRow }) {
         <Amount label={t("delivery")} amount={payout.deliveryAmount} />
         <Amount label={t("vendorNet")} amount={payout.netAmount} strong />
       </dl>
+      {payout.deductionsTotal > 0 && (
+        <p className="mt-3 text-xs text-[#66736d]">
+          {t("subscriptionDeductions")}: {formatRupees(payout.deductionsTotal)}
+        </p>
+      )}
       <p className="mt-4 text-xs text-[#66736d]">
         {t("reference")}: {payout.reference ?? t("notRecorded")} · {t("paidAt")}:{" "}
         {payout.paidAt ?? t("notPaid")}

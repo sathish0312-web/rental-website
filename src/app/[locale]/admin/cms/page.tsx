@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AdminCmsEditor } from "@/components/admin-cms-editor";
+import { AdminSubscriptionPlans } from "@/components/admin-subscription-plans";
 import { redirect } from "@/i18n/navigation";
 import { authOptions } from "@/lib/auth";
 import { parseHomepageBanners } from "@/lib/homepage-banners";
@@ -18,7 +19,7 @@ export default async function AdminCmsPage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect({
-      href: "/customer/login?callbackUrl=%2Fadmin%2Fcms",
+      href: "/admin/login?callbackUrl=%2Fadmin%2Fcms",
       locale,
     });
     return null;
@@ -28,7 +29,7 @@ export default async function AdminCmsPage({
     return null;
   }
 
-  const [categories, settings] = await Promise.all([
+  const [categories, settings, plans, subscriptionRevenue] = await Promise.all([
     prisma.category.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
@@ -44,6 +45,11 @@ export default async function AdminCmsPage({
       },
     }),
     prisma.settings.findUnique({ where: { id: "platform" } }),
+    prisma.subscriptionPlan.findMany({ orderBy: { monthlyPrice: "asc" } }),
+    prisma.transaction.aggregate({
+      where: { type: "SUBSCRIPTION", status: "SUCCEEDED" },
+      _sum: { amount: true },
+    }),
   ]);
   const t = await getTranslations("AdminCms");
 
@@ -88,6 +94,26 @@ export default async function AdminCmsPage({
           })),
         }}
       />
+      <section className="mt-10 rounded-2xl border border-[#dce7f0] bg-white p-5">
+        <p className="text-sm font-semibold text-[#66736d]">
+          {t("subscriptionRevenue")}
+        </p>
+        <p className="mt-1 text-3xl font-extrabold text-[#2c3540]">
+          ₹{(subscriptionRevenue._sum.amount?.toNumber() ?? 0).toLocaleString("en-IN")}
+        </p>
+      </section>
+      {plans.length === 3 && (
+        <AdminSubscriptionPlans
+          plans={plans.map((plan) => ({
+            id: plan.id,
+            name: plan.name,
+            monthlyPrice: plan.monthlyPrice.toNumber(),
+            annualPrice: plan.annualPrice.toNumber(),
+            maxActiveListings: plan.maxActiveListings,
+            commissionPct: plan.commissionPct.toNumber(),
+          }))}
+        />
+      )}
     </main>
   );
 }

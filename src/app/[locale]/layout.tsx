@@ -9,10 +9,11 @@ import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { SiteBreadcrumbs } from "@/components/site-breadcrumbs";
 import { SiteHeader } from "@/components/site-header";
+import { PublicSiteChrome } from "@/components/public-site-chrome";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  title: "NammaRent TN | Rent local, live more",
+  title: "Rent Bee | Rent local, live more",
   description:
     "Discover verified rentals from trusted local shops across Tamil Nadu.",
 };
@@ -64,22 +65,29 @@ export default async function LocaleLayout({
     <html lang={locale}>
       <body>
         <NextIntlClientProvider messages={messages}>
-          <SiteHeader
-            initialDistrict={initialDistrict}
-            vendorSignedIn={session?.user?.role === "VENDOR"}
-            customerSignedIn={session?.user?.role === "CUSTOMER"}
-            adminSignedIn={session?.user?.role === "ADMIN"}
-          />
-          <SiteBreadcrumbs
-            categories={categoryLinks}
-          />
-          {children}
-          <footer className="mt-20 border-t border-[#e4e9df] bg-white py-8">
-            <div className="page-shell flex flex-col gap-2 text-sm text-[#66736d] sm:flex-row sm:items-center sm:justify-between">
-              <span>© {new Date().getFullYear()} NammaRent TN</span>
-              <span>Tamil Nadu rentals, made local.</span>
-            </div>
-          </footer>
+          <PublicSiteChrome
+            before={
+              <>
+                <SiteHeader
+                  initialDistrict={initialDistrict}
+                  vendorSignedIn={session?.user?.role === "VENDOR"}
+                  customerSignedIn={session?.user?.role === "CUSTOMER"}
+                  adminSignedIn={session?.user?.role === "ADMIN"}
+                />
+                <SiteBreadcrumbs categories={categoryLinks} />
+              </>
+            }
+            after={
+              <footer className="site-footer mt-20 border-t py-8">
+                <div className="page-shell flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <span>© {new Date().getFullYear()} Rent Bee</span>
+                  <span>Tamil Nadu rentals, made local.</span>
+                </div>
+              </footer>
+            }
+          >
+            {children}
+          </PublicSiteChrome>
         </NextIntlClientProvider>
       </body>
     </html>

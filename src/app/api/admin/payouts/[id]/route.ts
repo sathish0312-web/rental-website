@@ -57,6 +57,16 @@ export async function POST(
   try {
     await prisma.$transaction(
       async (tx) => {
+        const deductions = await tx.payoutDeduction.aggregate({
+          where: { payoutId: payout.id },
+          _sum: { amount: true },
+        });
+        const payableAmount = payout.netAmount.sub(
+          deductions._sum.amount ?? new Prisma.Decimal(0),
+        );
+        if (payableAmount.lessThanOrEqualTo(0)) {
+          throw new PayoutSettlementError("PAYOUT_FULLY_DEDUCTED");
+        }
         const updated = await tx.payout.updateMany({
           where: {
             id: payout.id,
@@ -78,7 +88,7 @@ export async function POST(
             bookingId: payout.bookingId,
             type: "PAYOUT",
             status: "SUCCEEDED",
-            amount: payout.netAmount,
+            amount: payableAmount,
             provider: "manual",
             providerPaymentId: parsed.data.reference,
             verifiedAt: now,
@@ -97,7 +107,8 @@ export async function POST(
               grossRent: payout.grossRent.toString(),
               commission: payout.commission.toString(),
               deliveryAmount: payout.deliveryAmount.toString(),
-              netAmount: payout.netAmount.toString(),
+              netAmount: payableAmount.toString(),
+              originalNetAmount: payout.netAmount.toString(),
             },
           },
         });

@@ -4,6 +4,7 @@ import { redirect } from "@/i18n/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { VendorReviewActions } from "@/components/vendor-review-actions";
+import { AdminSubscriptionActions } from "@/components/admin-subscription-actions";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,10 @@ export default async function AdminVendorsPage({
   setRequestLocale(locale);
   const session = await getServerSession(authOptions);
   if (!session?.user) {
-    redirect({ href: "/customer/login", locale });
+    redirect({
+      href: "/admin/login?callbackUrl=%2Fadmin%2Fvendors",
+      locale,
+    });
     return null;
   }
   if (session.user.role !== "ADMIN") {
@@ -44,7 +48,14 @@ export default async function AdminVendorsPage({
   );
   const now = new Date();
   const vendors = await prisma.vendor.findMany({
-    where: selectedStatus ? { kycStatus: selectedStatus } : undefined,
+    where: selectedStatus
+      ? {
+          kycStatus:
+            selectedStatus === "PENDING"
+              ? { in: ["PENDING", "UNDER_REVIEW"] }
+              : selectedStatus,
+        }
+      : undefined,
     include: {
       user: { select: { name: true, email: true, mobile: true } },
       certificates: {
@@ -59,9 +70,17 @@ export default async function AdminVendorsPage({
         orderBy: { createdAt: "desc" },
       },
       subscriptions: {
+        where: {
+          status: "ACTIVE",
+          renewsAt: { gt: now },
+        },
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { status: true, renewsAt: true },
+        select: {
+          status: true,
+          renewsAt: true,
+          plan: { select: { name: true } },
+        },
       },
     },
     orderBy: [{ kycStatus: "asc" }, { createdAt: "asc" }],
@@ -167,6 +186,17 @@ export default async function AdminVendorsPage({
                       {vendor.user.mobile ?? vendor.user.email ?? "—"} · {t("identityEnding")}{" "}
                       {vendor.aadhaarPanLast4}
                     </p>
+                    {subscriptionActive && subscription && (
+                      <p className="mt-1 text-xs font-semibold text-[#52645a]">
+                        {subscription.plan?.name ?? "Legacy plan"} ·{" "}
+                        {subscription.renewsAt
+                          ? new Intl.DateTimeFormat(
+                              locale === "ta" ? "ta-IN" : "en-IN",
+                              { dateStyle: "medium", timeZone: "Asia/Kolkata" },
+                            ).format(subscription.renewsAt)
+                          : "—"}
+                      </p>
+                    )}
                     {vendor.kycReviewReason && (
                       <p className="mt-2 text-sm text-[#9b473e]">
                         {vendor.kycReviewReason}
@@ -227,6 +257,10 @@ export default async function AdminVendorsPage({
                   vendorId={vendor.id}
                   status={vendor.kycStatus}
                   canApprove={hasBusinessDocument && hasIdentityDocument}
+                />
+                <AdminSubscriptionActions
+                  vendorId={vendor.id}
+                  active={subscriptionActive}
                 />
               </article>
             );

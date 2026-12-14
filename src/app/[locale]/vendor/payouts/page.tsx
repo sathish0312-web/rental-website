@@ -36,7 +36,7 @@ export default async function VendorPayoutsPage({
     return null;
   }
 
-  const [bookings, totals] = await Promise.all([
+  const [bookings, payouts] = await Promise.all([
     prisma.booking.findMany({
       where: {
         vendorId: vendor.id,
@@ -67,15 +67,23 @@ export default async function VendorPayoutsPage({
         },
       },
     }),
-    prisma.booking.aggregate({
+    prisma.payout.findMany({
       where: {
         vendorId: vendor.id,
-        status: { in: ["PAID", "PICKED_UP", "RETURNED", "COMPLETED", "DISPUTED"] },
-        transactions: {
-          some: { type: "BOOKING_PAYMENT", status: "SUCCEEDED" },
-        },
+        status: { in: ["PENDING", "ELIGIBLE"] },
       },
-      _sum: { vendorPayoutAmount: true },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: {
+        booking: {
+          select: {
+            product: { select: { title: true } },
+            startDate: true,
+            endDate: true,
+          },
+        },
+        deductions: { select: { amount: true } },
+      },
     }),
   ]);
   const [t, statusT, bookingT] = await Promise.all([
@@ -87,8 +95,13 @@ export default async function VendorPayoutsPage({
     locale === "ta" ? "ta-IN" : "en-IN",
     { dateStyle: "medium", timeZone: "Asia/Kolkata" },
   );
-  const vendorDirectTotal =
-    totals._sum.vendorPayoutAmount?.toNumber() ?? 0;
+  const vendorDirectTotal = payouts.reduce((sum, payout) => {
+    const deductions = payout.deductions.reduce(
+      (deducted, entry) => deducted + entry.amount.toNumber(),
+      0,
+    );
+    return sum + Math.max(0, payout.netAmount.toNumber() - deductions);
+  }, 0);
 
   return (
     <main className="page-shell py-12 sm:py-16">
@@ -106,8 +119,55 @@ export default async function VendorPayoutsPage({
         <SummaryCard label={t("pendingTotal")} amount={vendorDirectTotal} />
         <SummaryCountCard
           label={t("paidTotal")}
-          count={bookings.length}
+          count={payouts.length}
         />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-bold text-[#111827]">{t("ledgerTitle")}</h2>
+        {payouts.length === 0 ? (
+          <p className="mt-3 rounded-2xl border border-dashed border-[#bdcbbf] bg-white p-6 text-sm text-[#66736d]">
+            {t("ledgerEmpty")}
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-3">
+            {payouts.map((payout) => {
+              const deducted = payout.deductions.reduce(
+                (sum, entry) => sum + entry.amount.toNumber(),
+                0,
+              );
+              const payable = Math.max(0, payout.netAmount.toNumber() - deducted);
+              return (
+                <article
+                  key={payout.id}
+                  className="rounded-2xl border border-[#dce7f0] bg-white p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-[#2c3540]">
+                        {payout.booking?.product.title ?? t("bookingUnavailable")}
+                      </p>
+                      {payout.booking && (
+                        <p className="mt-1 text-xs text-[#66736d]">
+                          {dateFormatter.format(payout.booking.startDate)} –{" "}
+                          {dateFormatter.format(payout.booking.endDate)}
+                        </p>
+                      )}
+                    </div>
+                    <strong className="text-lg text-[#2c3540]">
+                      {formatRupees(payable)}
+                    </strong>
+                  </div>
+                  {deducted > 0 && (
+                    <p className="mt-2 text-xs text-[#66736d]">
+                      {t("renewalDeducted")}: {formatRupees(deducted)}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {bookings.length === 0 ? (

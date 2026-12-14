@@ -2,6 +2,21 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model PayoutDeduction {
+  id             String             @id @default(cuid())
+  payoutId       String
+  vendorId       String
+  subscriptionId String
+  amount         Decimal            @db.Decimal(10, 2)
+  createdAt      DateTime           @default(now())
+  payout         Payout             @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  vendor         Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  subscription   VendorSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([payoutId, subscriptionId])
+  @@index([vendorId, createdAt])
+}
+
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
@@ -63,6 +78,11 @@ enum SubscriptionStatus {
   CANCELLED
 }
 
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
 enum ProductStatus {
   DRAFT
   ACTIVE
@@ -95,6 +115,7 @@ enum BookingStatus {
 enum TransactionType {
   BOOKING_PAYMENT
   SUBSCRIPTION
+  LISTING_BOOST
   DEPOSIT_REFUND
   BOOKING_REFUND
   PAYOUT
@@ -141,6 +162,7 @@ model User {
   email            String?               @unique
   mobile           String?               @unique
   passwordHash     String?
+  profileImageKey  String?
   district         District?
   identityType     CustomerIdentityType?
   identityLast4    String?
@@ -181,10 +203,12 @@ model Vendor {
   updatedAt              DateTime            @updatedAt
   user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   certificates           VendorCertificate[]
-  subscriptions          Subscription[]
+  subscriptions          VendorSubscription[]
   products               Product[]
   bookings               Booking[]           @relation("VendorBookings")
   payouts                Payout[]
+  boosts                 ListingBoost[]
+  payoutDeductions       PayoutDeduction[]
   supportTickets         SupportTicket[]
   listingDrafts          ListingDraft[]
 
@@ -210,19 +234,44 @@ model VendorCertificate {
   @@index([reviewStatus, createdAt])
 }
 
-model Subscription {
-  id          String             @id @default(cuid())
-  vendorId    String
-  status      SubscriptionStatus @default(PENDING)
-  amount      Decimal            @db.Decimal(10, 2)
-  startsAt    DateTime?
-  renewsAt    DateTime?
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
-  vendor      Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  transaction Transaction?
+model SubscriptionPlan {
+  id                 String               @id @default(cuid())
+  slug               String               @unique
+  name               String
+  monthlyPrice       Decimal              @db.Decimal(10, 2)
+  annualPrice        Decimal              @db.Decimal(10, 2)
+  maxActiveListings  Int?
+  commissionPct      Decimal              @db.Decimal(5, 2)
+  isActive           Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  subscriptions      VendorSubscription[]
+
+  @@index([isActive, monthlyPrice])
+  @@map("SubscriptionPlans")
+}
+
+model VendorSubscription {
+  id                    String             @id @default(cuid())
+  vendorId              String
+  planId                String?
+  billingCycle          BillingCycle       @default(MONTHLY)
+  status                SubscriptionStatus @default(PENDING)
+  amount                Decimal            @db.Decimal(10, 2)
+  startsAt              DateTime?
+  renewsAt              DateTime?
+  autoDeductFromPayout  Boolean            @default(false)
+  upiTxnRef             String?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  vendor                Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  plan                  SubscriptionPlan?  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  transaction           Transaction?
+  payoutDeductions      PayoutDeduction[]
 
   @@index([vendorId, status, renewsAt])
+  @@index([planId, status])
+  @@map("Subscription")
 }
 
 model Category {
@@ -263,6 +312,7 @@ model Product {
   deliveryFee       Decimal             @default(0) @db.Decimal(10, 2)
   imageUrls         String[]
   status            ProductStatus       @default(DRAFT)
+  subscriptionPaused Boolean            @default(false)
   availability      ProductAvailability @default(AVAILABLE)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
@@ -270,6 +320,7 @@ model Product {
   category          Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   bookings          Booking[]
   chatMessages      ChatMessage[]
+  boosts            ListingBoost[]
 
   @@index([district, categoryId, status, availability])
   @@index([vendorId, status])
@@ -330,6 +381,7 @@ model Transaction {
   userId            String?
   bookingId         String?
   subscriptionId    String?           @unique
+  listingBoostId    String?           @unique
   type              TransactionType
   status            TransactionStatus @default(CREATED)
   amount            Decimal           @db.Decimal(10, 2)
@@ -341,10 +393,29 @@ model Transaction {
   createdAt         DateTime          @default(now())
   user              User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   booking           Booking?          @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  subscription      Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscription      VendorSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  listingBoost      ListingBoost?      @relation(fields: [listingBoostId], references: [id], onDelete: SetNull)
 
   @@index([type, status, createdAt])
   @@index([bookingId])
+}
+
+model ListingBoost {
+  id        String   @id @default(cuid())
+  productId String
+  vendorId  String
+  district  District
+  startsAt  DateTime
+  endsAt    DateTime
+  feePaid   Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  transaction Transaction?
+
+  @@index([district, startsAt, endsAt])
+  @@index([vendorId, endsAt])
+  @@map("ListingBoosts")
 }
 
 model Payout {
@@ -361,6 +432,7 @@ model Payout {
   createdAt      DateTime     @default(now())
   vendor         Vendor       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   booking        Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  deductions     PayoutDeduction[]
 
   @@index([vendorId, status, createdAt])
   @@index([status, createdAt])

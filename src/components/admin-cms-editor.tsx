@@ -371,7 +371,7 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
             <input
               type="number"
               min="1"
-              max="1000000"
+              max="499.99"
               step="0.01"
               required
               value={subscriptionFee}

@@ -3,6 +3,10 @@
 import { FormEvent, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
+import {
+  getCategoryIdentityFields,
+  getCategorySpecificationFields,
+} from "@/lib/category-specifications";
 import { formatRupees } from "@/lib/currency";
 
 type CategoryOption = {
@@ -28,6 +32,8 @@ type Props = {
   categories: CategoryOption[];
   recentDrafts: SavedDraft[];
   kycApproved: boolean;
+  kycBypassEnabled: boolean;
+  kycBypassNotice: string;
   subscriptionActive: boolean;
   blockedMessage: string;
 };
@@ -41,21 +47,42 @@ export function VendorListingWizard({
   categories,
   recentDrafts,
   kycApproved,
+  kycBypassEnabled,
+  kycBypassNotice,
   subscriptionActive,
   blockedMessage,
 }: Props) {
   const t = useTranslations("ListingWizard");
+  const attributesT = useTranslations("CategoryAttributes");
   const locale = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
 
   function value(name: string) {
     const saved = draftData[name];
     return typeof saved === "string" || typeof saved === "number"
       ? String(saved)
       : "";
+  }
+
+  function attributeValue(name: string) {
+    const specifications = draftData.categorySpecs;
+    if (
+      specifications &&
+      typeof specifications === "object" &&
+      !Array.isArray(specifications)
+    ) {
+      const saved = (specifications as Record<string, unknown>)[name];
+      if (typeof saved === "string" || typeof saved === "number") {
+        return String(saved);
+      }
+      if (typeof saved === "boolean") return String(saved);
+    }
+    return "";
   }
 
   function categoryName(category: CategoryOption) {
@@ -73,9 +100,18 @@ export function VendorListingWizard({
       });
       const result = (await response.json()) as {
         id?: string;
+        errorCode?: string;
       };
       if (!response.ok || !result.id) {
-        setError(t("errorDefault"));
+        setError(
+          result.errorCode === "DATABASE_SCHEMA_OUT_OF_SYNC"
+            ? t("databaseError")
+            : result.errorCode === "CATEGORY_UNAVAILABLE"
+              ? t("categoryUnavailable")
+              : result.errorCode === "VENDOR_NOT_FOUND"
+                ? t("vendorProfileMissing")
+            : t("errorDefault"),
+        );
         return;
       }
       router.push(`/vendor/list/step-2?draft=${result.id}`);
@@ -96,18 +132,31 @@ export function VendorListingWizard({
     setError("");
     const formData = new FormData(event.currentTarget);
     let values: Record<string, unknown>;
+    const draftCategory = categories.find(
+      (category) => category.id === draftData.categoryId,
+    );
 
     if (step === 2) {
+      const modelYear = formData.get("modelYear");
       values = {
         title: formData.get("title"),
-        brand: formData.get("brand"),
-        model: formData.get("model"),
-        modelYear: Number(formData.get("modelYear")),
+        brand: formData.get("brand") ?? "",
+        model: formData.get("model") ?? "",
+        modelYear: modelYear ? Number(modelYear) : null,
       };
     } else if (step === 3) {
+      const categorySpecs = Object.fromEntries(
+        getCategorySpecificationFields(draftCategory?.slug ?? "").map(
+          (field) => [
+            field.key,
+            String(formData.get(`attribute_${field.key}`) ?? ""),
+          ],
+        ),
+      );
       values = {
         condition: formData.get("condition"),
-        specs: formData.get("specs"),
+        specs: formData.get("specs") ?? "",
+        categorySpecs,
         accessories: formData.get("accessories"),
       };
     } else if (step === 4) {
@@ -132,7 +181,14 @@ export function VendorListingWizard({
         body: JSON.stringify({ step, values }),
       });
       if (!response.ok) {
-        setError(t("errorDefault"));
+        const result = (await response.json()) as { errorCode?: string };
+        setError(
+          result.errorCode === "DATABASE_SCHEMA_OUT_OF_SYNC"
+            ? t("databaseError")
+            : result.errorCode === "CATEGORY_FIELDS_INVALID"
+              ? t("categoryFieldsInvalid")
+            : t("errorDefault"),
+        );
         return;
       }
 
@@ -152,9 +208,11 @@ export function VendorListingWizard({
               errorCode?: string;
             };
             setError(
-              photoError.errorCode === "PHOTO_LIMIT"
-                ? t("photoLimit")
-                : t("photoError"),
+              photoError.errorCode === "DATABASE_SCHEMA_OUT_OF_SYNC"
+                ? t("databaseError")
+                : photoError.errorCode === "PHOTO_LIMIT"
+                  ? t("photoLimit")
+                  : t("photoError"),
             );
             return;
           }
@@ -178,7 +236,12 @@ export function VendorListingWizard({
         { method: "DELETE" },
       );
       if (!response.ok) {
-        setError(t("photoError"));
+        const result = (await response.json()) as { errorCode?: string };
+        setError(
+          result.errorCode === "DATABASE_SCHEMA_OUT_OF_SYNC"
+            ? t("databaseError")
+            : t("photoError"),
+        );
         return;
       }
       router.refresh();
@@ -193,6 +256,7 @@ export function VendorListingWizard({
     if (!draftId) return;
     setBusy(true);
     setError("");
+    setUpgradeRequired(false);
     try {
       const response = await fetch(
         `/api/vendor/listing-drafts/${draftId}/publish`,
@@ -202,11 +266,16 @@ export function VendorListingWizard({
         errorCode?: string;
       };
       if (!response.ok) {
+        setUpgradeRequired(result.errorCode === "LISTING_LIMIT_REACHED");
         setError(
           result.errorCode === "KYC_REQUIRED"
             ? t("kycRequired")
             : result.errorCode === "SUBSCRIPTION_REQUIRED"
               ? t("subscriptionRequired")
+              : result.errorCode === "DATABASE_SCHEMA_OUT_OF_SYNC"
+                ? t("databaseError")
+              : result.errorCode === "LISTING_LIMIT_REACHED"
+                ? t("listingLimitReached")
               : result.errorCode === "LISTING_INCOMPLETE"
                 ? t("incomplete")
                 : t("errorDefault"),
@@ -257,6 +326,15 @@ export function VendorListingWizard({
             </p>
           </div>
 
+          {kycBypassEnabled && (
+            <p
+              role="status"
+              className="mt-5 rounded-xl border border-[#e4c98f] bg-[#fff8e9] px-4 py-3 text-sm leading-6 text-[#725721]"
+            >
+              {kycBypassNotice}
+            </p>
+          )}
+
           <div className="mt-7 grid grid-cols-6 gap-2" aria-label="Listing progress">
             {stepNames.map((name, index) => (
               <div key={name}>
@@ -273,25 +351,43 @@ export function VendorListingWizard({
           </div>
 
           {step === 1 ? (
-            <div className="mt-8">
+            <div className="listing-category-stage mt-8">
               <h2 className="text-xl font-bold">{t("chooseCategory")}</h2>
               {categories.length > 0 ? (
-                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {categories.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void createDraft(category.id)}
-                      className="focus-ring rounded-2xl border border-[#e2e8df] p-4 text-left transition hover:border-[#9fb5a1] hover:bg-[#f5f8f2] disabled:opacity-50"
-                    >
-                      <span className="text-3xl">{category.icon}</span>
-                      <span className="mt-3 block text-sm font-bold">
-                        {categoryName(category)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <div className="listing-category-grid mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {categories.map((category, index) => (
+                      <button
+                        key={category.id}
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={selectedCategoryId === category.id}
+                        data-tone={["sage", "sky", "gold", "rose"][index % 4]}
+                        data-selected={selectedCategoryId === category.id}
+                        onClick={() => {
+                          setSelectedCategoryId(category.id);
+                          setError("");
+                        }}
+                        className="listing-category-card focus-ring disabled:opacity-50"
+                      >
+                        <span className="listing-category-card__icon" aria-hidden="true">
+                          {category.icon}
+                        </span>
+                        <span className="listing-category-card__label">
+                          {categoryName(category)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || !selectedCategoryId}
+                    onClick={() => void createDraft(selectedCategoryId)}
+                    className="focus-ring mt-5 min-h-12 rounded-xl bg-[#243d36] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#315f49] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {busy ? t("saving") : t("continueCategory")}
+                  </button>
+                </>
               ) : (
                 <div
                   role="alert"
@@ -348,9 +444,20 @@ export function VendorListingWizard({
                   {step === 2 && (
                     <div className="grid gap-4 sm:grid-cols-2">
                       <TextField name="title" label={t("titleField")} defaultValue={value("title")} className="sm:col-span-2" />
-                      <TextField name="brand" label={t("brand")} defaultValue={value("brand")} />
-                      <TextField name="model" label={t("model")} defaultValue={value("model")} />
-                      <TextField name="modelYear" label={t("modelYear")} type="number" defaultValue={value("modelYear") || new Date().getFullYear()} />
+                      {getCategoryIdentityFields(selectedCategory?.slug ?? "").map(
+                        (field) => (
+                          <CategoryAttributeInput
+                            key={field.key}
+                            name={field.key}
+                            field={field}
+                            label={attributesT(field.key)}
+                            defaultValue={value(field.key)}
+                            yesLabel={attributesT("yes")}
+                            noLabel={attributesT("no")}
+                            chooseLabel={attributesT("selectOption")}
+                          />
+                        ),
+                      )}
                     </div>
                   )}
                   {step === 3 && (
@@ -368,7 +475,27 @@ export function VendorListingWizard({
                           <option value="FAIR">{t("fair")}</option>
                         </select>
                       </label>
-                      <TextAreaField name="specs" label={t("specs")} defaultValue={value("specs")} minLength={8} />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {getCategorySpecificationFields(
+                          selectedCategory?.slug ?? "",
+                        ).map((field) => (
+                          <CategoryAttributeInput
+                            key={field.key}
+                            name={`attribute_${field.key}`}
+                            field={field}
+                            label={attributesT(field.key)}
+                            defaultValue={attributeValue(field.key)}
+                            yesLabel={attributesT("yes")}
+                            noLabel={attributesT("no")}
+                            chooseLabel={attributesT("selectOption")}
+                          />
+                        ))}
+                      </div>
+                      <TextAreaField
+                        name="specs"
+                        label={t("additionalDetails")}
+                        defaultValue={value("specs")}
+                      />
                       <TextAreaField name="accessories" label={t("accessories")} defaultValue={value("accessories")} />
                     </div>
                   )}
@@ -458,9 +585,13 @@ export function VendorListingWizard({
                   <h2 className="text-xl font-bold">{t("preview")}</h2>
                   <div className="mt-5 grid gap-5 rounded-2xl bg-[#f5f7f2] p-5 sm:grid-cols-[1fr_auto]">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-wide text-[#718078]">
-                        {value("brand")} · {value("model")} · {value("modelYear")}
-                      </p>
+                      {(value("brand") || value("model") || value("modelYear")) && (
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#718078]">
+                          {[value("brand"), value("model"), value("modelYear")]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
                       <h3 className="mt-2 text-xl font-bold">{value("title")}</h3>
                       <p className="mt-2 text-sm text-[#66736d]">{value("area")}</p>
                       <p className="mt-3 text-xs text-[#7b887e]">{t("areaOnly")}</p>
@@ -484,6 +615,23 @@ export function VendorListingWizard({
                         value={String(photoKeys.length)}
                       />
                       <PreviewValue label={t("accessories")} value={value("accessories")} />
+                      {getCategorySpecificationFields(
+                        selectedCategory?.slug ?? "",
+                      ).map((field) => {
+                        const attribute = attributeValue(field.key);
+                        if (!attribute) return null;
+                        const displayValue =
+                          field.kind === "boolean"
+                            ? attributesT(attribute === "true" ? "yes" : "no")
+                            : attribute;
+                        return (
+                          <PreviewValue
+                            key={field.key}
+                            label={attributesT(field.key)}
+                            value={displayValue}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                   {photoKeys.length > 0 && (
@@ -537,6 +685,14 @@ export function VendorListingWizard({
               {error}
             </p>
           )}
+          {upgradeRequired && (
+            <Link
+              href="/vendor/subscription"
+              className="focus-ring mt-3 inline-flex rounded-xl bg-[#ffd43b] px-5 py-3 text-sm font-bold text-[#2c3540]"
+            >
+              {t("upgradePlan")} →
+            </Link>
+          )}
         </section>
       </div>
     </main>
@@ -569,6 +725,64 @@ function TextField({
         defaultValue={defaultValue}
         className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] px-4 py-3 font-normal"
       />
+    </label>
+  );
+}
+
+function CategoryAttributeInput({
+  name,
+  field,
+  label,
+  defaultValue,
+  yesLabel,
+  noLabel,
+  chooseLabel,
+}: {
+  name: string;
+  field: ReturnType<typeof getCategorySpecificationFields>[number];
+  label: string;
+  defaultValue: string;
+  yesLabel: string;
+  noLabel: string;
+  chooseLabel: string;
+}) {
+  return (
+    <label className="block text-sm font-semibold text-[#3d4c43]">
+      {label}
+      {field.kind === "boolean" ? (
+        <select
+          name={name}
+          required={field.required}
+          defaultValue={defaultValue}
+          className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] bg-white px-4 py-3 font-normal"
+        >
+          <option value="">{chooseLabel}</option>
+          <option value="true">{yesLabel}</option>
+          <option value="false">{noLabel}</option>
+        </select>
+      ) : (
+        <input
+          name={name}
+          type={field.kind}
+          required={field.required}
+          min={field.min}
+          max={
+            field.key === "modelYear"
+              ? new Date().getFullYear() + 1
+              : field.max
+          }
+          step={
+            field.kind === "number"
+              ? field.integer === false
+                ? "any"
+                : 1
+              : undefined
+          }
+          maxLength={field.kind === "text" ? 180 : undefined}
+          defaultValue={defaultValue}
+          className="focus-ring mt-2 w-full rounded-xl border border-[#dce3db] bg-white px-4 py-3 font-normal"
+        />
+      )}
     </label>
   );
 }

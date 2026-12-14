@@ -28,14 +28,14 @@ export function DistrictSelector({ initialDistrict }: { initialDistrict: string 
   }
 
   return (
-    <label className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm text-white">
-      <span aria-hidden="true" className="text-[#ffc928]">
+    <label className="site-header__district flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm text-white">
+      <span aria-hidden="true" className="text-[#f0c77d]">
         ⌖
       </span>
       <span className="sr-only">{t("chooseDistrict")}</span>
       <select
         aria-label={t("chooseDistrict")}
-        className="max-w-40 cursor-pointer bg-transparent font-medium text-white outline-none [&>option]:text-[#17241f]"
+        className="max-w-40 cursor-pointer bg-transparent font-medium text-white outline-none [&>option]:text-[#102b38]"
         value={district}
         onChange={(event) => updateDistrict(event.target.value)}
       >

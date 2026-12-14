@@ -2,9 +2,15 @@ import { getServerSession } from "next-auth";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { VendorListingWizard } from "@/components/vendor-listing-wizard";
+import { DatabaseSetupNotice } from "@/components/database-setup-notice";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isPrismaSchemaMismatch } from "@/lib/prisma-schema-errors";
 import { listingDraftRecord } from "@/lib/listing-draft";
+import {
+  isDevKycBypassEnabled,
+  isVendorKycEligibleForListings,
+} from "@/lib/vendor-kyc";
 
 type Props = {
   step: number;
@@ -36,7 +42,8 @@ export async function VendorListingStepPage({
     return null;
   }
 
-  const vendor = await prisma.vendor.findUnique({
+  const t = await getTranslations("VendorSubscription");
+  const vendorQuery = prisma.vendor.findUnique({
     where: { userId: session.user.id },
     include: {
       subscriptions: {
@@ -45,6 +52,19 @@ export async function VendorListingStepPage({
       },
     },
   });
+  let vendor: Awaited<typeof vendorQuery>;
+  try {
+    vendor = await vendorQuery;
+  } catch (error) {
+    if (!isPrismaSchemaMismatch(error)) throw error;
+    console.error("Vendor listing schema is not installed.", error);
+    return (
+      <DatabaseSetupNotice
+        title={t("databaseSetupTitle")}
+        message={t("databaseSetupError")}
+      />
+    );
+  }
   if (!vendor) {
     redirect({ href: "/vendor/register", locale });
     return null;
@@ -87,7 +107,11 @@ export async function VendorListingStepPage({
           select: { id: true, currentStep: true, data: true, updatedAt: true },
         })
       : [];
-  const t = await getTranslations("VendorSubscription");
+  const kycEligible = isVendorKycEligibleForListings(vendor.kycStatus);
+  const kycBypassActive =
+    isDevKycBypassEnabled() &&
+    vendor.kycStatus !== "APPROVED" &&
+    kycEligible;
 
   return (
     <VendorListingWizard
@@ -105,9 +129,15 @@ export async function VendorListingStepPage({
             : "",
         updatedAt: savedDraft.updatedAt.toISOString(),
       }))}
-      kycApproved={vendor.kycStatus === "APPROVED"}
+      kycApproved={kycEligible}
+      kycBypassEnabled={kycBypassActive}
+      kycBypassNotice={t("kycBypassNotice")}
       subscriptionActive={vendor.subscriptions.length > 0}
-      blockedMessage={t("listingsBlocked")}
+      blockedMessage={
+        kycBypassActive
+          ? t("subscriptionOnlyBlocked")
+          : t("listingsBlocked")
+      }
     />
   );
 }

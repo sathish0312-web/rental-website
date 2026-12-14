@@ -96,7 +96,7 @@ export async function POST(
             action: "BOOKING_COMMISSION_REFUNDED",
             targetType: "Booking",
             targetId: booking.id,
-            reason: "Vendor cancellation; NammaRent booking commission refund recorded.",
+            reason: "Vendor cancellation; Rent Bee booking commission refund recorded.",
             metadata: {
               reference: parsed.data.reference,
               amount: booking.commissionAmount.toString(),

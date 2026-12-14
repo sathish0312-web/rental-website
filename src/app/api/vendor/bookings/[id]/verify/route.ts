@@ -56,6 +56,10 @@ export async function POST(
           where: { id, vendorId: vendor.id },
           select: {
             status: true,
+            rentAmount: true,
+            commissionAmount: true,
+            deliveryFee: true,
+            vendorPayoutAmount: true,
             pickupOtpHash: true,
             returnOtpHash: true,
             pickupOtpAttempts: true,
@@ -116,6 +120,19 @@ export async function POST(
         });
         if (changed.count !== 1) {
           throw new VerificationError("INVALID_BOOKING_STATE", 409);
+        }
+        if (!isPickup) {
+          await tx.payout.create({
+            data: {
+              vendorId: vendor.id,
+              bookingId: id,
+              grossRent: booking.rentAmount,
+              commission: booking.commissionAmount,
+              deliveryAmount: booking.deliveryFee,
+              netAmount: booking.vendorPayoutAmount,
+              status: "PENDING",
+            },
+          });
         }
         return { status: nextStatus };
       },

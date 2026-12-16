@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
 
-loadEnvFile(".env.rentalweb");
+if (existsSync(".env.rentalweb")) {
+  loadEnvFile(".env.rentalweb");
+}
 
 const [command, ...args] = process.argv.slice(2);
 if (!["dev", "build", "start"].includes(command)) {

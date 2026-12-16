@@ -49,6 +49,12 @@ Rent Bee TN is a Tamil Nadu rental marketplace built with Next.js 16 App Router,
    keys are not PostgreSQL connection strings. Replace the password
    placeholder with your database password and URL-encode special characters.
 
+   For Vercel deployments, do not upload `.env.rentalweb`. Add the required
+   variables from `.env.example` under **Project Settings → Environment
+   Variables** for the relevant Preview or Production environment. The build
+   script loads `.env.rentalweb` only when that local file exists; otherwise it
+   uses variables provided by the deployment platform.
+
 3. Generate Prisma Client, sync the development schema, and add the default
    categories and platform settings needed by the marketplace:
 

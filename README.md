@@ -140,6 +140,20 @@ npm run db:push
 npm run db:seed
 ```
 
+### Safe bug-fix workflow
+
+On Windows, run this script from Git Bash. Start with a clean worktree:
+
+```bash
+bash scripts/fix.sh checkout-error
+```
+
+The script detects the default branch from `origin` (currently `main`), creates
+a `fix/<bug-name>` branch, runs typecheck, lint, tests, and a production build,
+then waits for you to stage only the intended files. It commits and pushes that
+fix branch for review; it never deletes files or merges directly into the
+default branch.
+
 For production, use Prisma migrations, configure an SMS OTP delivery adapter and private cloud storage, set production secrets, and validate payment webhooks before accepting payments.
 
 ## Launch readiness plan

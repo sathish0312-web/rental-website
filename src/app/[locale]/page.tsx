@@ -183,6 +183,32 @@ export default async function MarketplaceHome({
               </Link>
             </div>
           </div>
+          {marketplaceData && (
+            <aside className="city-home-hero__market-summary">
+              <p className="city-home-hero__market-summary-title">
+                {t("marketSummaryTitle")}
+              </p>
+              <div className="city-home-hero__market-summary-stats">
+                <div>
+                  <strong>
+                    {String(marketplaceData.categories.length).padStart(2, "0")}
+                  </strong>
+                  <span>
+                    {t("marketCategories", {
+                      count: marketplaceData.categories.length,
+                    })}
+                  </span>
+                </div>
+                <div>
+                  <strong>{String(validDistricts.length).padStart(2, "0")}</strong>
+                  <span>{t("marketDistricts")}</span>
+                </div>
+              </div>
+              <p className="city-home-hero__market-summary-caption">
+                {t("citySummaryCaption")}
+              </p>
+            </aside>
+          )}
         </div>
         <p className="city-home-hero__caption">
           {districtT("CHENNAI")} · {t("cityProjectionCaption")}

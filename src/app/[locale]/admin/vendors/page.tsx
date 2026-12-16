@@ -5,7 +5,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { VendorReviewActions } from "@/components/vendor-review-actions";
 import { AdminSubscriptionActions } from "@/components/admin-subscription-actions";
+import { VendorDocumentReviewActions } from "@/components/vendor-document-review-actions";
 import { Link } from "@/i18n/navigation";
+import { hasApprovedVendorDocuments } from "@/lib/vendor-kyc";
 
 export const dynamic = "force-dynamic";
 
@@ -143,17 +145,6 @@ export default async function AdminVendorsPage({
           </div>
         ) : (
           vendors.map((vendor) => {
-            const hasBusinessDocument = vendor.certificates.some(
-              (document) =>
-                (document.type === "RENTAL_CERTIFICATE" ||
-                  document.type === "TRADE_LICENSE") &&
-                document.reviewStatus !== "REJECTED",
-            );
-            const hasIdentityDocument = vendor.certificates.some(
-              (document) =>
-                (document.type === "AADHAAR" || document.type === "PAN") &&
-                document.reviewStatus !== "REJECTED",
-            );
             const subscription = vendor.subscriptions[0];
             const subscriptionActive =
               subscription?.status === "ACTIVE" &&
@@ -183,8 +174,11 @@ export default async function AdminVendorsPage({
                       {districtT(vendor.district)} · {vendor.area}
                     </p>
                     <p className="mt-1 text-sm text-[#829087]">
-                      {vendor.user.mobile ?? vendor.user.email ?? "—"} · {t("identityEnding")}{" "}
+                      {vendor.user.name} · {vendor.user.mobile ?? vendor.user.email ?? "—"} · {t("identityEnding")}{" "}
                       {vendor.aadhaarPanLast4}
+                    </p>
+                    <p className="mt-1 text-sm text-[#829087]">
+                      {vendor.streetAddress}
                     </p>
                     {subscriptionActive && subscription && (
                       <p className="mt-1 text-xs font-semibold text-[#52645a]">
@@ -238,6 +232,12 @@ export default async function AdminVendorsPage({
                             {document.reviewNote}
                           </p>
                         )}
+                        {document.reviewStatus === "PENDING" && (
+                          <VendorDocumentReviewActions
+                            vendorId={vendor.id}
+                            documentId={document.id}
+                          />
+                        )}
                         {!document.storageKey.startsWith("private/demo/") && (
                           <a
                             href={`/api/admin/vendors/${vendor.id}/documents/${document.id}`}
@@ -256,7 +256,10 @@ export default async function AdminVendorsPage({
                 <VendorReviewActions
                   vendorId={vendor.id}
                   status={vendor.kycStatus}
-                  canApprove={hasBusinessDocument && hasIdentityDocument}
+                  canApprove={
+                    hasApprovedVendorDocuments(vendor.certificates) &&
+                    Boolean(vendor.aadhaarPanLast4)
+                  }
                 />
                 <AdminSubscriptionActions
                   vendorId={vendor.id}

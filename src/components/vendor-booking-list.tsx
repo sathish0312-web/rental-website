@@ -12,6 +12,7 @@ type BookingRow = {
   dates: string;
   rentalDays: number;
   rentAmount: number;
+  commissionAmount: number;
   commissionRefunded: boolean;
   product: { title: string; brand: string; model: string };
   customer: { name: string };
@@ -81,7 +82,15 @@ export function VendorBookingList({
   }
 
   async function cancelBooking() {
-    if (!window.confirm(t("cancelConfirm"))) return;
+    if (
+      !window.confirm(
+        booking.commissionAmount > 0
+          ? t("cancelConfirm")
+          : t("cancelConfirmNoFee"),
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -91,6 +100,7 @@ export function VendorBookingList({
       });
       const result = (await response.json()) as {
         status?: "CANCELLED";
+        refundRequired?: boolean;
         errorCode?: string;
       };
       if (!response.ok || result.status !== "CANCELLED") {
@@ -104,7 +114,11 @@ export function VendorBookingList({
         );
         return;
       }
-      setMessage(t("cancellationRefundPending"));
+      setMessage(
+        result.refundRequired
+          ? t("cancellationRefundPending")
+          : t("cancellationNoFee"),
+      );
       router.refresh();
     } catch {
       setError(t("errorDefault"));
@@ -142,9 +156,11 @@ export function VendorBookingList({
 
       {booking.status === "CANCELLED" && (
         <p className="mt-4 rounded-xl bg-[#fef3c7] p-4 text-sm leading-6 text-[#713f12]">
-          {booking.commissionRefunded
-            ? t("cancellationRefunded")
-            : t("cancellationRefundPending")}
+          {booking.commissionAmount === 0
+            ? t("cancellationNoFee")
+            : booking.commissionRefunded
+              ? t("cancellationRefunded")
+              : t("cancellationRefundPending")}
         </p>
       )}
       {booking.status === "PAID" && (

@@ -262,6 +262,7 @@ model VendorSubscription {
   renewsAt              DateTime?
   autoDeductFromPayout  Boolean            @default(false)
   upiTxnRef             String?
+  launchPromoStartsAt  DateTime?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
   vendor                Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
@@ -271,6 +272,7 @@ model VendorSubscription {
 
   @@index([vendorId, status, renewsAt])
   @@index([planId, status])
+  @@unique([vendorId, launchPromoStartsAt])
   @@map("Subscription")
 }
 
@@ -489,11 +491,14 @@ model SupportTicket {
 }
 
 model Settings {
-  id                     String   @id @default("platform")
-  commissionPercent      Decimal  @default(10) @db.Decimal(5, 2)
-  monthlySubscriptionFee Decimal  @default(100) @db.Decimal(10, 2)
-  homepageBanners        Json     @default("[]")
-  updatedAt              DateTime @updatedAt
+  id                                 String   @id @default("platform")
+  commissionPercent                 Decimal  @default(10) @db.Decimal(5, 2)
+  monthlySubscriptionFee            Decimal  @default(100) @db.Decimal(10, 2)
+  vendorLaunchPromoStartsAt         DateTime?
+  homepageBanners                   Json     @default("[]")
+  systemeIoBookingCreatedEnabled    Boolean  @default(true)
+  systemeIoBookingPaidEnabled      Boolean  @default(true)
+  updatedAt                         DateTime @updatedAt
 }
 
 model OtpChallenge {

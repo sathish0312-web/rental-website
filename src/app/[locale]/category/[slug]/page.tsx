@@ -97,7 +97,7 @@ export default async function CategoryPage({
       : category.name;
 
   return (
-    <main className="customer-page-enter min-h-[65vh] bg-[#edf2f1] py-8 sm:py-12">
+    <main className="customer-category-page customer-page-enter min-h-[65vh] py-8 sm:py-12">
       <div className="page-shell">
         <Link
           href="/#categories"

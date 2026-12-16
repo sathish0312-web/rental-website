@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSubscriptionPrice } from "@/lib/subscription-plans";
 import { activateVendorSubscription } from "@/lib/vendor-subscription";
+import {
+  grantVendorLaunchPromoToEligibleVendors,
+  isVendorLaunchPromoActive,
+} from "@/lib/vendor-launch-promo";
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -14,6 +18,15 @@ export async function POST(request: Request) {
   }
 
   const now = new Date();
+  const promoSettings = await prisma.settings.findUnique({
+    where: { id: "platform" },
+    select: { vendorLaunchPromoStartsAt: true },
+  });
+  const promoStartsAt = promoSettings?.vendorLaunchPromoStartsAt;
+  const launchPromoActive = isVendorLaunchPromoActive(
+    promoStartsAt,
+    now,
+  );
   const dueSubscriptions = await prisma.vendorSubscription.findMany({
     where: { status: "ACTIVE", renewsAt: { lte: now } },
     orderBy: { renewsAt: "asc" },
@@ -44,7 +57,9 @@ export async function POST(request: Request) {
             where: { vendorId: due.vendorId, status: "ACTIVE" },
             data: { status: "INACTIVE", subscriptionPaused: true },
           });
-          if (!due.autoDeductFromPayout || !due.plan) return false;
+          if (!due.autoDeductFromPayout || !due.plan || launchPromoActive) {
+            return false;
+          }
 
           const amount = getSubscriptionPrice(due.plan, due.billingCycle);
           let availableBalance = 0;
@@ -127,5 +142,16 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ expired, renewedFromPayout });
+  const promoGrants =
+    launchPromoActive && promoStartsAt
+      ? await prisma.$transaction((tx) =>
+          grantVendorLaunchPromoToEligibleVendors(
+            tx,
+            promoStartsAt,
+            now,
+          ),
+        )
+      : 0;
+
+  return NextResponse.json({ expired, renewedFromPayout, promoGrants });
 }

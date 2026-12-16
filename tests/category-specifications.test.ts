@@ -55,3 +55,72 @@ test("required category-specific details and numeric ranges are validated", () =
     false,
   );
 });
+
+test("camera listings accept optional age, accessories, and extra-lens pricing", () => {
+  const camera = {
+    equipmentType: "Mirrorless camera",
+    ageYears: "2",
+    ageMonths: "3",
+    batteryCount: "2",
+    chargingAdapterIncluded: "true",
+    memoryCardCount: "1",
+    memoryCardCapacity: "64 GB",
+    lensIncluded: "true",
+    extraLensAvailable: "true",
+    extraLensDailyRent: "250.5",
+  };
+  const result = validateCategorySpecifications("cameras", camera);
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.values.batteryCount, 2);
+    assert.equal(result.values.extraLensDailyRent, 250.5);
+  }
+  assert.equal(
+    validateCategorySpecifications("cameras", {
+      ...camera,
+      extraLensDailyRent: "",
+    }).success,
+    true,
+  );
+  assert.equal(
+    validateCategorySpecifications("cameras", {
+      equipmentType: "Mirrorless camera",
+      lensIncluded: "true",
+    }).success,
+    true,
+  );
+  assert.equal(
+    validateCategorySpecifications("furniture", {
+      furnitureType: "Chair",
+      material: "Wood",
+      dimensions: "45 x 45 cm",
+    }).success,
+    true,
+  );
+  assert.equal(
+    validateCategorySpecifications("mobiles", {
+      storageCapacity: "128",
+      ram: "8",
+      operatingSystem: "Android",
+      networkSupport: "5G",
+    }).success,
+    true,
+  );
+});
+
+test("tool listings require their power rating in watts", () => {
+  const required = {
+    equipmentType: "Welding machine",
+    powerSource: "Electric",
+    workCapacity: "Arc welding",
+    safetyGearIncluded: "true",
+  };
+  assert.equal(validateCategorySpecifications("tools", required).success, false);
+  assert.equal(
+    validateCategorySpecifications("tools", {
+      ...required,
+      powerRating: "2400",
+    }).success,
+    true,
+  );
+});

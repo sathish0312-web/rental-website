@@ -6,6 +6,7 @@ import { redirect } from "@/i18n/navigation";
 import { authOptions } from "@/lib/auth";
 import { parseHomepageBanners } from "@/lib/homepage-banners";
 import { prisma } from "@/lib/prisma";
+import { formatVendorLaunchPromoStartDate } from "@/lib/vendor-launch-promo";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,9 @@ export default async function AdminCmsPage({
           commissionPercent: settings?.commissionPercent.toNumber() ?? 10,
           monthlySubscriptionFee:
             settings?.monthlySubscriptionFee.toNumber() ?? 100,
+          vendorLaunchPromoStartsAt: formatVendorLaunchPromoStartDate(
+            settings?.vendorLaunchPromoStartsAt ?? null,
+          ),
           homepageBanners: parseHomepageBanners(
             settings?.homepageBanners ?? [],
           ).map((banner) => ({

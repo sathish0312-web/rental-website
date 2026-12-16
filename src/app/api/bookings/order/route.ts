@@ -4,12 +4,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { calculateBookingQuote } from "@/lib/booking-quote";
-import { assertBookingOtpEncryptionConfigured } from "@/lib/booking-otp";
+import {
+  assertBookingOtpEncryptionConfigured,
+  markBookingPaid,
+} from "@/lib/booking-otp";
 import { parseRentalDateRange } from "@/lib/rental-dates";
 import { getRazorpayPaymentProvider } from "@/lib/payments/razorpay";
 import { sendSystemeIoBookingEvent } from "@/lib/integrations/systeme-io";
 import { prisma } from "@/lib/prisma";
 import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
+import { getEffectiveVendorCommissionPercent, isVendorLaunchPromoActive } from "@/lib/vendor-launch-promo";
 
 export const runtime = "nodejs";
 
@@ -77,9 +81,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ errorCode: "SETTINGS_UNAVAILABLE" }, { status: 503 });
   }
 
+  const orderStartedAt = new Date();
+  const launchPromoActive = isVendorLaunchPromoActive(
+    settings.vendorLaunchPromoStartsAt,
+    orderStartedAt,
+  );
   const simulator = isDevSimulatorEnabled();
   let razorpayProvider: ReturnType<typeof getRazorpayPaymentProvider> | null = null;
-  if (!simulator) {
+  if (!simulator && !launchPromoActive) {
     try {
       razorpayProvider = getRazorpayPaymentProvider();
     } catch {
@@ -99,6 +108,7 @@ export async function POST(request: Request) {
   let vendorName: string;
   let totalPaise: number;
   let created = false;
+  let launchPromoConfirmed = false;
   try {
     const result = await prisma.$transaction(
       async (tx) => {
@@ -163,6 +173,13 @@ export async function POST(request: Request) {
               select: { commissionPct: true },
             })
           )?.commissionPct;
+        const commissionPercent = getEffectiveVendorCommissionPercent({
+          startsAt: settings.vendorLaunchPromoStartsAt,
+          planCommissionPercent:
+            subscriptionPlanCommission?.toNumber() ?? null,
+          platformCommissionPercent: settings.commissionPercent.toNumber(),
+          now: orderStartedAt,
+        });
         const quote = calculateBookingQuote({
           dailyRent: product.dailyRent,
           securityDeposit: product.securityDeposit,
@@ -170,8 +187,7 @@ export async function POST(request: Request) {
           deliveryFee: product.deliveryFee,
           deliverySelected: parsed.data.delivery,
           rentalDays: dates.rentalDays,
-          commissionPercent:
-            subscriptionPlanCommission ?? settings.commissionPercent,
+          commissionPercent: new Prisma.Decimal(commissionPercent),
         });
         const now = new Date();
         const existingBooking = await tx.booking.findFirst({
@@ -233,6 +249,7 @@ export async function POST(request: Request) {
             vendorName: product.vendor.shopName,
             totalPaise: existingTotalPaise,
             created: false,
+            launchPromoConfirmed: false,
           };
         }
         if (existingBooking) {
@@ -266,7 +283,7 @@ export async function POST(request: Request) {
           throw new BookingOrderError("DATES_UNAVAILABLE", 409);
         }
 
-        if (quote.totalPaise < 100) {
+        if (quote.totalPaise < 100 && !launchPromoActive) {
           throw new BookingOrderError("INVALID_BOOKING_AMOUNT", 400);
         }
 
@@ -292,12 +309,25 @@ export async function POST(request: Request) {
             userId: session.user.id,
             bookingId: createdBooking.id,
             type: "BOOKING_PAYMENT",
-            status: "CREATED",
+            status: launchPromoActive ? "SUCCEEDED" : "CREATED",
             amount: quote.totalAmount,
-            provider: simulator ? "dev" : "razorpay",
+            provider: launchPromoActive
+              ? "launch_promo"
+              : simulator
+                ? "dev"
+                : "razorpay",
+            ...(launchPromoActive
+              ? {
+                  providerPaymentId: `launch_promo_${createdBooking.id}`,
+                  verifiedAt: new Date(),
+                }
+              : {}),
           },
           select: { id: true },
         });
+        if (launchPromoActive) {
+          await markBookingPaid(tx, createdBooking.id, new Date());
+        }
 
         return {
           booking: createdBooking,
@@ -309,6 +339,7 @@ export async function POST(request: Request) {
           vendorName: product.vendor.shopName,
           totalPaise: quote.totalPaise,
           created: true,
+          launchPromoConfirmed: launchPromoActive,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -318,6 +349,7 @@ export async function POST(request: Request) {
     vendorName = result.vendorName;
     totalPaise = result.totalPaise;
     created = result.created;
+    launchPromoConfirmed = result.launchPromoConfirmed ?? false;
   } catch (error) {
     if (error instanceof BookingOrderError) {
       return NextResponse.json(
@@ -339,6 +371,14 @@ export async function POST(request: Request) {
 
   if (created) {
     await sendSystemeIoBookingEvent(booking.id, "booking.created");
+  }
+
+  if (launchPromoConfirmed) {
+    await sendSystemeIoBookingEvent(booking.id, "booking.paid");
+    return NextResponse.json({
+      mode: "PROMO",
+      bookingId: booking.id,
+    });
   }
 
   if (simulator) {

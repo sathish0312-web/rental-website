@@ -88,6 +88,7 @@ export default async function AdminPayoutsPage({
   );
   const commissionRefunds = cancelledBookings.filter(
     (booking) =>
+      booking.commissionAmount.greaterThan(0) &&
       booking.transactions[0]?.amount.equals(booking.commissionAmount),
   );
 

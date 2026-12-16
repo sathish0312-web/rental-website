@@ -11,6 +11,7 @@ const navigation = [
   { href: "/admin/payouts", label: "settlements", marker: "03" },
   { href: "/admin/cms", label: "content", marker: "04" },
   { href: "/admin/support", label: "support", marker: "05" },
+  { href: "/admin/automations", label: "automations", marker: "06" },
 ] as const;
 
 export function AdminWorkspace({

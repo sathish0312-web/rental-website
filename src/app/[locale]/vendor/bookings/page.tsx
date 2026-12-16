@@ -50,6 +50,7 @@ export default async function VendorBookingsPage({
       endDate: true,
       rentalDays: true,
       rentAmount: true,
+      commissionAmount: true,
       product: { select: { title: true, brand: true, model: true } },
       customer: { select: { name: true } },
       transactions: {
@@ -92,6 +93,7 @@ export default async function VendorBookingsPage({
                 dates: `${dateFormatter.format(booking.startDate)} – ${dateFormatter.format(booking.endDate)}`,
                 rentalDays: booking.rentalDays,
                 rentAmount: booking.rentAmount.toNumber(),
+                commissionAmount: booking.commissionAmount.toNumber(),
                 commissionRefunded: booking.transactions.length > 0,
                 product: booking.product,
                 customer: booking.customer,

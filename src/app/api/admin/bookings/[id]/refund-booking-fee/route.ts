@@ -57,6 +57,9 @@ export async function POST(
   if (booking.status !== "CANCELLED") {
     return NextResponse.json({ errorCode: "INVALID_BOOKING_STATE" }, { status: 409 });
   }
+  if (!booking.commissionAmount.greaterThan(0)) {
+    return NextResponse.json({ errorCode: "NO_REFUND_REQUIRED" }, { status: 409 });
+  }
   const payment = booking.transactions[0];
   if (!payment || !payment.amount.equals(booking.commissionAmount)) {
     return NextResponse.json({ errorCode: "PAYMENT_NOT_CONFIRMED" }, { status: 409 });

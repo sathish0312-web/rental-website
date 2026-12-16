@@ -25,6 +25,10 @@ type OrderResponse =
       keyId: string;
       orderId: string;
       vendorName: string;
+    }
+  | {
+      mode: "PROMO";
+      bookingId: string;
     };
 
 export function BookingCheckout({
@@ -35,6 +39,7 @@ export function BookingCheckout({
   customerName,
   amount,
   simulatorEnabled,
+  promoActive,
 }: {
   productId: string;
   startDate: string;
@@ -43,6 +48,7 @@ export function BookingCheckout({
   customerName: string;
   amount: number;
   simulatorEnabled: boolean;
+  promoActive: boolean;
 }) {
   const t = useTranslations("Checkout");
   const router = useRouter();
@@ -82,6 +88,10 @@ export function BookingCheckout({
       }
 
       setBookingId(result.bookingId);
+      if (result.mode === "PROMO") {
+        showConfirmation(result.bookingId);
+        return;
+      }
       if (result.mode === "SIMULATOR") {
         setOrder(result);
         return;
@@ -197,7 +207,11 @@ export function BookingCheckout({
               </svg>
             </div>
             <h2 id="booking-success-title">{t("bookingSuccessTitle")}</h2>
-            <p>{t("bookingSuccessText")}</p>
+            <p>
+              {promoActive
+                ? t("launchPromoBookingSuccessText")
+                : t("bookingSuccessText")}
+            </p>
             <button
               type="button"
               onClick={() => router.push(`/customer/booking/${bookingId}`)}
@@ -220,7 +234,9 @@ export function BookingCheckout({
             {t("processing")}
           </span>
         ) : (
-          t("payNow", { amount: formatAmount(amount) })
+          promoActive
+            ? t("confirmLaunchPromoBooking")
+            : t("payNow", { amount: formatAmount(amount) })
         )}
       </button>
       {razorpayOrder && retryPayment && (

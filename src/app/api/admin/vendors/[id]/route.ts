@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { hasApprovedVendorDocuments } from "@/lib/vendor-kyc";
 
 const reviewSchema = z.object({
   action: z.enum(["APPROVE", "REJECT", "SUSPEND", "RESTORE"]),
@@ -57,20 +58,15 @@ export async function POST(
   }
 
   if (action === "APPROVE" || action === "RESTORE") {
-    const hasBusinessDocument = vendor.certificates.some(
-      (certificate) =>
-        (certificate.type === "RENTAL_CERTIFICATE" ||
-          certificate.type === "TRADE_LICENSE") &&
-        certificate.reviewStatus !== "REJECTED",
-    );
-    const hasIdentityDocument = vendor.certificates.some(
-      (certificate) =>
-        (certificate.type === "AADHAAR" || certificate.type === "PAN") &&
-        certificate.reviewStatus !== "REJECTED",
-    );
-    if (!hasBusinessDocument || !hasIdentityDocument || !vendor.aadhaarPanLast4) {
+    if (
+      !hasApprovedVendorDocuments(vendor.certificates) ||
+      !vendor.aadhaarPanLast4
+    ) {
       return NextResponse.json(
-        { error: "A business certificate and Aadhaar/PAN record are required." },
+        {
+          error:
+            "An approved business certificate and approved Aadhaar/PAN document are required.",
+        },
         { status: 422 },
       );
     }
@@ -92,22 +88,6 @@ export async function POST(
         kycReviewedAt: new Date(),
       },
     });
-
-    if (action === "APPROVE" || action === "RESTORE") {
-      await transaction.vendorCertificate.updateMany({
-        where: { vendorId: vendor.id, reviewStatus: "PENDING" },
-        data: { reviewStatus: "APPROVED", reviewedAt: new Date() },
-      });
-    } else if (action === "REJECT") {
-      await transaction.vendorCertificate.updateMany({
-        where: { vendorId: vendor.id, reviewStatus: "PENDING" },
-        data: {
-          reviewStatus: "REJECTED",
-          reviewNote: reason,
-          reviewedAt: new Date(),
-        },
-      });
-    }
 
     await transaction.auditLog.create({
       data: {

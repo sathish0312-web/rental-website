@@ -306,14 +306,6 @@ export function LoginForm({
                 ? t("registerVendor")
                 : t("registerLink")}
             </Link>
-            {!lockedAccountType && (
-              <Link
-                href="/admin/login"
-                className="font-semibold text-[#315f49] underline-offset-4 hover:underline"
-              >
-                {t("adminPortal")}
-              </Link>
-            )}
           </div>
         ) : (
           <Link

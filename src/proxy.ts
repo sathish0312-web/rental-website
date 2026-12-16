@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "@/i18n/routing";
+import { isAdminHostAllowed } from "@/lib/admin-host";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -12,6 +13,19 @@ export default async function proxy(request: NextRequest) {
   const pathWithoutLocale = localeMatch
     ? pathname.slice(localeMatch[0].length) || "/"
     : pathname;
+
+  const isAdminApi = pathname.startsWith("/api/admin/");
+  const isAdminRoute =
+    pathWithoutLocale === "/admin" ||
+    pathWithoutLocale.startsWith("/admin/") ||
+    isAdminApi;
+  if (
+    isAdminRoute &&
+    !isAdminHostAllowed(request.nextUrl.hostname)
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
+  if (isAdminApi) return NextResponse.next();
 
   if (
     pathWithoutLocale.startsWith("/admin") &&
@@ -56,5 +70,5 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|.*\\..*).*)"],
+  matcher: ["/((?!api|_next|.*\\..*).*)", "/api/admin/:path*"],
 };

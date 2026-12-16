@@ -637,6 +637,15 @@ select {
   box-shadow: 0 16px 42px rgba(16, 43, 56, 0.07);
 }
 
+.customer-category-page {
+  background:
+    radial-gradient(circle at 8% 13%, rgba(240, 199, 125, 0.14), transparent 24rem),
+    radial-gradient(circle at 93% 56%, rgba(80, 135, 120, 0.12), transparent 28rem),
+    radial-gradient(rgba(48, 86, 73, 0.055) 0.7px, transparent 0.7px),
+    linear-gradient(180deg, #f8faf5 0%, #eaf0ec 100%);
+  background-size: auto, auto, 22px 22px, auto;
+}
+
 .customer-category-hero::after {
   position: absolute;
   z-index: -1;
@@ -987,6 +996,17 @@ select {
     padding 180ms ease;
 }
 
+.site-header__profile-picture {
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 2.25rem;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .site-header--compact {
   padding: 0.2rem 0;
 }
@@ -1224,12 +1244,65 @@ select {
   width: min(1160px, calc(100% - 40px));
   margin: 0 auto;
   align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
   padding: clamp(4.5rem, 11vw, 8.5rem) 0 clamp(5rem, 10vw, 7.5rem);
 }
 
 .city-home-hero__copy {
   max-width: 650px;
   animation: city-hero-arrive 850ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.city-home-hero__market-summary {
+  width: min(285px, 27vw);
+  flex: 0 0 auto;
+  margin: 8rem 1rem 0 auto;
+  border: 1px solid rgba(198, 226, 216, 0.28);
+  border-radius: 1.5rem;
+  padding: 1.25rem;
+  background: rgba(8, 24, 36, 0.68);
+  box-shadow: 0 24px 70px rgba(1, 13, 20, 0.28);
+  backdrop-filter: blur(16px);
+}
+
+.city-home-hero__market-summary-title {
+  color: #f0c77d;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.city-home-hero__market-summary-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.city-home-hero__market-summary-stats > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.city-home-hero__market-summary-stats strong {
+  color: #fff8e9;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.city-home-hero__market-summary-stats span,
+.city-home-hero__market-summary-caption {
+  color: #d3e1dc;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.city-home-hero__market-summary-caption {
+  margin-top: 1rem;
+  border-top: 1px solid rgba(198, 226, 216, 0.2);
+  padding-top: 0.8rem;
 }
 
 .city-home-hero__eyebrow {
@@ -2125,9 +2198,25 @@ select {
   }
 
   .city-home-hero__content {
-    align-items: flex-end;
-    padding-top: 17rem;
+    position: relative;
+    display: block;
+    padding-top: 1.5rem;
     padding-bottom: 5.7rem;
+  }
+
+  .city-home-hero__market-summary {
+    position: absolute;
+    top: 1rem;
+    right: 0;
+    width: min(275px, 82%);
+    margin: 0;
+  }
+
+  .city-home-hero__copy {
+    position: absolute;
+    right: 0;
+    bottom: 5.2rem;
+    left: 0;
   }
 
   .city-home-hero__title {

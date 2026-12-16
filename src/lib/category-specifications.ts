@@ -59,10 +59,18 @@ const categoryFields: Record<
     identity: [text("brand", true), text("model", true)],
     specifications: [
       text("equipmentType", true),
+      number("ageYears", false, 0, 100),
+      number("ageMonths", false, 0, 11),
       number("resolution", false, 1, 200, false),
       text("sensorSize"),
       text("lensMount"),
       boolean("lensIncluded", true),
+      number("batteryCount", false, 0, 20),
+      boolean("chargingAdapterIncluded"),
+      number("memoryCardCount", false, 0, 20),
+      text("memoryCardCapacity"),
+      boolean("extraLensAvailable"),
+      number("extraLensDailyRent", false, 0, 100000, false),
     ],
   },
   marriage: {
@@ -80,7 +88,7 @@ const categoryFields: Record<
     specifications: [
       text("equipmentType", true),
       text("powerSource", true),
-      number("powerRating", false, 1, 100000),
+      number("powerRating", true, 1, 100000),
       text("workCapacity"),
       boolean("safetyGearIncluded", true),
     ],
@@ -105,7 +113,7 @@ const categoryFields: Record<
       number("ram", true, 1, 128),
       text("operatingSystem", true),
       text("networkSupport", true),
-      boolean("chargerIncluded", true),
+      boolean("chargerIncluded"),
     ],
   },
   electronics: {
@@ -125,7 +133,7 @@ const categoryFields: Record<
       text("material", true),
       text("dimensions", true),
       number("seatingCapacity", false, 1, 1000),
-      boolean("assemblyRequired", true),
+      boolean("assemblyRequired"),
     ],
   },
   "sports-events": {

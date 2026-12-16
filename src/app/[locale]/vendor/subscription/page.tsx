@@ -12,6 +12,10 @@ import {
   isDevKycBypassEnabled,
   isVendorKycEligibleForListings,
 } from "@/lib/vendor-kyc";
+import {
+  getVendorLaunchPromoEndDate,
+  isVendorLaunchPromoActive,
+} from "@/lib/vendor-launch-promo";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +65,18 @@ export default async function VendorSubscriptionPage({
     redirect({ href: "/vendor/register", locale });
     return null;
   }
+
+  const promoStartsAt = (
+    await prisma.settings.findUnique({
+      where: { id: "platform" },
+      select: { vendorLaunchPromoStartsAt: true },
+    })
+  )?.vendorLaunchPromoStartsAt;
+  const promoNow = new Date();
+  const launchPromoActive = isVendorLaunchPromoActive(
+    promoStartsAt,
+    promoNow,
+  );
 
   const monthStart = new Date();
   monthStart.setDate(1);
@@ -165,6 +181,19 @@ export default async function VendorSubscriptionPage({
           />
         </section>
 
+        {launchPromoActive && promoStartsAt && (
+          <p
+            role="status"
+            className="mt-5 rounded-xl border border-[#e4c98f] bg-[#fff8e9] px-4 py-3 text-sm leading-6 text-[#725721]"
+          >
+            {t("launchPromoNotice", {
+              date: dateFormatter.format(
+                getVendorLaunchPromoEndDate(promoStartsAt),
+              ),
+            })}
+          </p>
+        )}
+
         <SubscriptionCheckout
           plans={plans.map((plan) => ({
             id: plan.id,
@@ -175,6 +204,7 @@ export default async function VendorSubscriptionPage({
             maxActiveListings: plan.maxActiveListings,
             commissionPct: plan.commissionPct.toNumber(),
           }))}
+          launchPromoActive={launchPromoActive}
           currentPlanId={subscription?.planId ?? null}
           currentBillingCycle={subscription?.billingCycle ?? null}
           autoDeductFromPayout={subscription?.autoDeductFromPayout ?? false}

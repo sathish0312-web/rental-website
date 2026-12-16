@@ -35,7 +35,7 @@ export async function POST(
 
   const { id } = await params;
   try {
-    await prisma.$transaction(
+    const refundRequired = await prisma.$transaction(
       async (tx) => {
         const booking = await tx.booking.findFirst({
           where: { id, vendorId: vendor.id },
@@ -67,10 +67,11 @@ export async function POST(
         if (updated.count !== 1) {
           throw new CancellationError("BOOKING_STATE_CHANGED", 409);
         }
+        return booking.commissionAmount.greaterThan(0);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
-    return NextResponse.json({ status: "CANCELLED" });
+    return NextResponse.json({ status: "CANCELLED", refundRequired });
   } catch (error) {
     if (error instanceof CancellationError) {
       return NextResponse.json(

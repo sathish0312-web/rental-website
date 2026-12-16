@@ -1,6 +1,35 @@
 import { prisma } from "@/lib/prisma";
 
-type BookingLeadEvent = "booking.created" | "booking.paid";
+export type BookingLeadEvent = "booking.created" | "booking.paid";
+
+type BookingAutomationSettings = {
+  systemeIoBookingCreatedEnabled?: boolean | null;
+  systemeIoBookingPaidEnabled?: boolean | null;
+} | null;
+
+export function isSystemeIoBookingEventEnabled(
+  event: BookingLeadEvent,
+  settings: BookingAutomationSettings,
+) {
+  return event === "booking.created"
+    ? settings?.systemeIoBookingCreatedEnabled !== false
+    : settings?.systemeIoBookingPaidEnabled !== false;
+}
+
+export function getSystemeIoBookingWebhookUrl(value?: string) {
+  const endpoint = value?.trim();
+  if (!endpoint) return null;
+
+  try {
+    const url = new URL(endpoint);
+    const localHttp =
+      url.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname);
+    return url.protocol === "https:" || localHttp ? url : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function sendSystemeIoBookingEvent(
   bookingId: string,
@@ -9,20 +38,28 @@ export async function sendSystemeIoBookingEvent(
   const endpoint = process.env.SYSTEME_IO_BOOKING_WEBHOOK_URL;
   if (!endpoint) return;
 
-  let url: URL;
+  const url = getSystemeIoBookingWebhookUrl(endpoint);
+  if (!url) {
+    console.error("Systeme.io booking webhook URL is invalid or must use HTTPS.");
+    return;
+  }
+
+  let automationSettings;
   try {
-    url = new URL(endpoint);
-  } catch {
-    console.error("Systeme.io booking webhook URL is invalid.");
+    automationSettings = await prisma.settings.findUnique({
+      where: { id: "platform" },
+      select: {
+        systemeIoBookingCreatedEnabled: true,
+        systemeIoBookingPaidEnabled: true,
+      },
+    });
+  } catch (error) {
+    console.error("Systeme.io automation settings could not be loaded.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return;
   }
-  const localHttp =
-    url.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
-  if (url.protocol !== "https:" && !localHttp) {
-    console.error("Systeme.io booking webhook URL must use HTTPS.");
-    return;
-  }
+  if (!isSystemeIoBookingEventEnabled(event, automationSettings)) return;
 
   let booking;
   try {

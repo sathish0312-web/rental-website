@@ -21,6 +21,23 @@ export function isVendorKycEligibleForListings(
   );
 }
 
+export function hasApprovedVendorDocuments(
+  certificates: { type: string; reviewStatus: string }[],
+) {
+  const hasBusinessDocument = certificates.some(
+    (certificate) =>
+      (certificate.type === "RENTAL_CERTIFICATE" ||
+        certificate.type === "TRADE_LICENSE") &&
+      certificate.reviewStatus === "APPROVED",
+  );
+  const hasIdentityDocument = certificates.some(
+    (certificate) =>
+      (certificate.type === "AADHAAR" || certificate.type === "PAN") &&
+      certificate.reviewStatus === "APPROVED",
+  );
+  return hasBusinessDocument && hasIdentityDocument;
+}
+
 export function getVendorKycListingFilter(
   bypassEnabled = isDevKycBypassEnabled(),
 ): { kycStatus: { in: KycStatus[] } } {

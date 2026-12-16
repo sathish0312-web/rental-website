@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -10,6 +11,10 @@ import { formatRupees } from "@/lib/currency";
 import { parseRentalDateRange } from "@/lib/rental-dates";
 import { prisma } from "@/lib/prisma";
 import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
+import {
+  getEffectiveVendorCommissionPercent,
+  isVendorLaunchPromoActive,
+} from "@/lib/vendor-launch-promo";
 
 export const dynamic = "force-dynamic";
 
@@ -134,12 +139,26 @@ export default async function CheckoutPage({
   if (!settings) {
     throw new Error("Platform settings are missing. Run the database seed.");
   }
+  const quoteTime = new Date();
+  const launchPromoActive = isVendorLaunchPromoActive(
+    settings.vendorLaunchPromoStartsAt,
+    quoteTime,
+  );
   const basicPlan = product.vendor.subscriptions[0]?.plan
     ? null
     : await prisma.subscriptionPlan.findUnique({
         where: { slug: "basic-verified" },
         select: { commissionPct: true },
       });
+  const commissionPercent = getEffectiveVendorCommissionPercent({
+    startsAt: settings.vendorLaunchPromoStartsAt,
+    planCommissionPercent:
+      product.vendor.subscriptions[0]?.plan?.commissionPct.toNumber() ??
+      basicPlan?.commissionPct.toNumber() ??
+      null,
+    platformCommissionPercent: settings.commissionPercent.toNumber(),
+    now: quoteTime,
+  });
   const quote = calculateBookingQuote({
     dailyRent: product.dailyRent,
     securityDeposit: product.securityDeposit,
@@ -147,10 +166,7 @@ export default async function CheckoutPage({
     deliveryFee: product.deliveryFee,
     deliverySelected: delivery,
     rentalDays: dates.rentalDays,
-    commissionPercent:
-      product.vendor.subscriptions[0]?.plan?.commissionPct ??
-      basicPlan?.commissionPct ??
-      settings.commissionPercent,
+    commissionPercent: new Prisma.Decimal(commissionPercent),
   });
   const pendingTransaction = pendingBooking?.transactions[0];
   if (
@@ -236,7 +252,11 @@ export default async function CheckoutPage({
               <CheckoutLine
                 label={t("platformFee")}
                 amount={quote.commissionAmount.toNumber()}
-                note={t("platformFeeNote")}
+                note={
+                  launchPromoActive
+                    ? t("launchPromoFeeNote")
+                    : t("platformFeeNote")
+                }
               />
               <CheckoutLine
                 label={t("vendorRentDue")}
@@ -258,7 +278,11 @@ export default async function CheckoutPage({
               <CheckoutLine
                 label={t("totalCollected")}
                 amount={quote.totalAmount.toNumber()}
-                note={t("totalCollectedNote")}
+                note={
+                  launchPromoActive
+                    ? t("launchPromoTotalCollectedNote")
+                    : t("totalCollectedNote")
+                }
                 strong
               />
             </dl>
@@ -278,17 +302,23 @@ export default async function CheckoutPage({
               </p>
             </div>
             <p className="mt-4 text-xs leading-5 text-[#667085]">
-              {t("paymentDestination")}
+              {launchPromoActive
+                ? t("launchPromoCustomerNotice")
+                : t("paymentDestination")}
             </p>
           </section>
 
           <aside className="space-y-4">
             <section className="customer-detail-card rounded-[24px] border border-[#dce6e1] bg-white p-5 shadow-sm sm:p-6">
               <h2 className="text-lg font-bold text-[#111827]">
-                {t("paymentMethod")}
+                {launchPromoActive
+                  ? t("launchPromoPaymentMethod")
+                  : t("paymentMethod")}
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
-                {t("paymentMethodsDescription")}
+                {launchPromoActive
+                  ? t("launchPromoCustomerNotice")
+                  : t("paymentMethodsDescription")}
               </p>
               <div className="mt-5">
                 <BookingCheckout
@@ -299,11 +329,14 @@ export default async function CheckoutPage({
                   customerName={session.user.name ?? ""}
                   amount={quote.totalAmount.toNumber()}
                   simulatorEnabled={simulatorEnabled}
+                  promoActive={launchPromoActive}
                 />
               </div>
             </section>
             <p className="rounded-xl border border-[#dce6e1] bg-white p-4 text-xs leading-5 text-[#66756b]">
-              {t("verificationNotice")}
+              {launchPromoActive
+                ? t("launchPromoVerificationNotice")
+                : t("verificationNotice")}
             </p>
           </aside>
         </div>

@@ -5,6 +5,7 @@ import { ProductBookingPanel } from "@/components/product-booking-panel";
 import { ProductGallery } from "@/components/product-gallery";
 import { PreBookingChat } from "@/components/pre-booking-chat";
 import { getCategorySpecificationFields } from "@/lib/category-specifications";
+import { formatRupees } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { getVendorKycListingFilter } from "@/lib/vendor-kyc";
 import { getIndiaToday } from "@/lib/rental-dates";
@@ -98,7 +99,9 @@ export default async function ProductPage({
             typeof value === "boolean"
               ? attributesT(value ? "yes" : "no")
               : typeof value === "string" || typeof value === "number"
-                ? String(value)
+                ? key === "extraLensDailyRent"
+                  ? `${formatRupees(String(value))} ${t("perDay")}`
+                  : String(value)
                 : "",
         }))
       : [];

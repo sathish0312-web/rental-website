@@ -43,6 +43,7 @@ export function SubscriptionCheckout({
   currentPlanId,
   currentBillingCycle,
   autoDeductFromPayout,
+  launchPromoActive,
   vendorName,
   simulatorEnabled,
 }: {
@@ -50,6 +51,7 @@ export function SubscriptionCheckout({
   currentPlanId: string | null;
   currentBillingCycle: "MONTHLY" | "ANNUAL" | null;
   autoDeductFromPayout: boolean;
+  launchPromoActive: boolean;
   vendorName: string;
   simulatorEnabled: boolean;
 }) {
@@ -282,8 +284,8 @@ export function SubscriptionCheckout({
                   : t("unlimitedListings")}
                 {" · "}
                 {t("commissionRate", {
-                  commission: plan.commissionPct,
-                  payout: 100 - plan.commissionPct,
+                  commission: launchPromoActive ? 0 : plan.commissionPct,
+                  payout: launchPromoActive ? 100 : 100 - plan.commissionPct,
                 })}
               </p>
               <ul className="mt-5 flex-1 space-y-3 border-t border-current/15 pt-5 text-sm">

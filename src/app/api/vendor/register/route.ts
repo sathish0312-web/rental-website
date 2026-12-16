@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { encryptPayoutAccount } from "@/lib/payout-encryption";
 import { getStorageProvider } from "@/lib/storage/local";
 import { readValidatedUpload } from "@/lib/storage/upload";
+import { grantVendorLaunchPromoSubscription } from "@/lib/vendor-launch-promo";
 
 export const runtime = "nodejs";
 
@@ -207,7 +208,7 @@ export async function POST(request: Request) {
         },
       });
 
-      await transaction.vendor.create({
+      const vendor = await transaction.vendor.create({
         data: {
           userId: user.id,
           shopName: input.shopName,
@@ -243,7 +244,19 @@ export async function POST(request: Request) {
             ],
           },
         },
+        select: { id: true },
       });
+      const settings = await transaction.settings.findUnique({
+        where: { id: "platform" },
+        select: { vendorLaunchPromoStartsAt: true },
+      });
+      if (settings?.vendorLaunchPromoStartsAt) {
+        await grantVendorLaunchPromoSubscription(
+          transaction,
+          vendor.id,
+          settings.vendorLaunchPromoStartsAt,
+        );
+      }
     });
 
     return NextResponse.json({ message: "Application submitted." }, { status: 201 });

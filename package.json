@@ -8,7 +8,7 @@
     "start": "node scripts/run-with-rental-env.mjs start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/booking-quote.test.ts tests/database-url.test.ts tests/vendor-kyc.test.ts tests/subscription-plans.test.ts tests/profile-photo.test.ts tests/category-specifications.test.ts",
+    "test": "node --import tsx --test tests/booking-quote.test.ts tests/database-url.test.ts tests/vendor-kyc.test.ts tests/subscription-plans.test.ts tests/profile-photo.test.ts tests/category-specifications.test.ts tests/systeme-io.test.ts tests/admin-host.test.ts",
     "db:generate": "node --env-file=.env.rentalweb ./node_modules/prisma/build/index.js generate",
     "db:push": "node --env-file=.env.rentalweb ./node_modules/prisma/build/index.js db push",
     "db:seed:categories": "node --env-file=.env.rentalweb --import tsx prisma/seed-categories.ts",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
+    "@vercel/analytics": "^2.0.1",
     "bcryptjs": "^3.0.3",
     "next": "^16.5.1",
     "next-auth": "^4.24.15",

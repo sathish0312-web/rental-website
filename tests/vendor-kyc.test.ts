@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getVendorKycListingFilter,
+  hasApprovedVendorDocuments,
   isDevKycBypassEnabled,
   isVendorKycEligibleForListings,
 } from "../src/lib/vendor-kyc";
@@ -31,4 +32,21 @@ test("development bypass allows pending review only and never bypasses productio
 test("development bypass is opt-in", () => {
   assert.equal(isDevKycBypassEnabled("development", undefined), false);
   assert.equal(isVendorKycEligibleForListings("PENDING", false), false);
+});
+
+test("vendor approval requires manually approved business and identity documents", () => {
+  assert.equal(
+    hasApprovedVendorDocuments([
+      { type: "TRADE_LICENSE", reviewStatus: "PENDING" },
+      { type: "AADHAAR", reviewStatus: "APPROVED" },
+    ]),
+    false,
+  );
+  assert.equal(
+    hasApprovedVendorDocuments([
+      { type: "TRADE_LICENSE", reviewStatus: "APPROVED" },
+      { type: "AADHAAR", reviewStatus: "APPROVED" },
+    ]),
+    true,
+  );
 });

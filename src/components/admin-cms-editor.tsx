@@ -25,6 +25,7 @@ type BannerDraft = {
 type PlatformSettings = {
   commissionPercent: number;
   monthlySubscriptionFee: number;
+  vendorLaunchPromoStartsAt: string;
   homepageBanners: BannerDraft[];
 };
 
@@ -292,6 +293,9 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
   const [subscriptionFee, setSubscriptionFee] = useState(
     String(settings.monthlySubscriptionFee),
   );
+  const [promoStartsAt, setPromoStartsAt] = useState(
+    settings.vendorLaunchPromoStartsAt,
+  );
   const [banners, setBanners] = useState(settings.homepageBanners);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -322,6 +326,7 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
         body: JSON.stringify({
           commissionPercent: Number(commissionPercent),
           monthlySubscriptionFee: Number(subscriptionFee),
+          vendorLaunchPromoStartsAt: promoStartsAt || null,
           homepageBanners: banners,
         }),
       });
@@ -382,6 +387,24 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
               className="focus-ring mt-2 w-full rounded-lg border border-[#dce3db] px-3 py-2"
             />
           </label>
+        </div>
+
+        <div className="mt-5 grid gap-3 rounded-2xl border border-[#e5e9e1] bg-[#f7f8f3] p-4 sm:grid-cols-[1fr_2fr] sm:items-end">
+          <label className="text-sm font-semibold text-[#52645a]">
+            {t("vendorLaunchPromoStartsAt")}
+            <input
+              type="date"
+              value={promoStartsAt}
+              onChange={(event) => {
+                setPromoStartsAt(event.target.value);
+                setSuccess(false);
+              }}
+              className="focus-ring mt-2 w-full rounded-lg border border-[#dce3db] bg-white px-3 py-2"
+            />
+          </label>
+          <p className="text-sm leading-6 text-[#66736d]">
+            {t("vendorLaunchPromoDescription")}
+          </p>
         </div>
 
         <div className="mt-7 border-t border-[#edf0eb] pt-6">

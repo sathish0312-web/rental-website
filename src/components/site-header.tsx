@@ -102,7 +102,7 @@ export function SiteHeader({
                 onError={(event) => {
                   event.currentTarget.src = "/profile-placeholder.svg";
                 }}
-                className="size-9 rounded-full border border-white/40 object-cover"
+                className="site-header__profile-picture"
               />
             </Link>
           )}

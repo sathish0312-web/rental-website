@@ -455,6 +455,7 @@ export function VendorListingWizard({
                             yesLabel={attributesT("yes")}
                             noLabel={attributesT("no")}
                             chooseLabel={attributesT("selectOption")}
+                            optionalLabel={attributesT("optional")}
                           />
                         ),
                       )}
@@ -488,6 +489,7 @@ export function VendorListingWizard({
                             yesLabel={attributesT("yes")}
                             noLabel={attributesT("no")}
                             chooseLabel={attributesT("selectOption")}
+                            optionalLabel={attributesT("optional")}
                           />
                         ))}
                       </div>
@@ -737,6 +739,7 @@ function CategoryAttributeInput({
   yesLabel,
   noLabel,
   chooseLabel,
+  optionalLabel,
 }: {
   name: string;
   field: ReturnType<typeof getCategorySpecificationFields>[number];
@@ -745,10 +748,18 @@ function CategoryAttributeInput({
   yesLabel: string;
   noLabel: string;
   chooseLabel: string;
+  optionalLabel: string;
 }) {
   return (
     <label className="block text-sm font-semibold text-[#3d4c43]">
-      {label}
+      <span>
+        {label}
+        {!field.required && (
+          <span className="ml-1 font-normal text-[#829087]">
+            ({optionalLabel})
+          </span>
+        )}
+      </span>
       {field.kind === "boolean" ? (
         <select
           name={name}

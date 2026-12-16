@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
+import { Analytics } from "@vercel/analytics/next";
 import { authOptions } from "@/lib/auth";
 import { routing } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
@@ -89,6 +90,7 @@ export default async function LocaleLayout({
             {children}
           </PublicSiteChrome>
         </NextIntlClientProvider>
+        <Analytics />
       </body>
     </html>
   );

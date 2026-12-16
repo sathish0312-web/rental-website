@@ -185,9 +185,11 @@ export default async function CustomerBookingDetailPage({
             )}
             {booking.status === "CANCELLED" && (
               <p className="mb-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-                {refundRecorded
-                  ? t("commissionRefunded")
-                  : t("commissionRefundPending")}
+                {booking.commissionAmount.isZero()
+                  ? t("commissionNoFee")
+                  : refundRecorded
+                    ? t("commissionRefunded")
+                    : t("commissionRefundPending")}
               </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
